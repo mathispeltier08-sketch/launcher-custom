@@ -49,25 +49,98 @@ jobs:
           path: "dist/Manille-et-Mathis-macOS.zip"
 
   build-linux:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Installer les dependances
+      - name: Installer les dépendances système
         run: |
           sudo apt-get update
-          sudo apt-get install -y python3-tk
-          python3 -m pip install --upgrade pip
-          pip3 install minecraft-launcher-lib pyinstaller pillow
-      - name: Compiler pour Linux
+          sudo apt-get install -y python3-tk tk-dev libfuse2 desktop-file-utils file
+      - name: Installer les dépendances Python
+        run: pip install pyinstaller pillow certifi minecraft-launcher-lib
+      - name: Compiler le binaire Linux
         run: |
-          python3 -m PyInstaller --onefile --noconsole --add-data "icone.ico:." --name "Manille-et-Mathis-Linux" launcher.py
+          pyinstaller \
+            --noconfirm \
+            --clean \
+            --onefile \
+            --windowed \
+            --noupx \
+            --name manille-et-mathis-launcher \
+            --add-data "fond_anniversaire.png:." \
+            --add-data "logo.png:." \
+            --collect-all certifi \
+            --collect-all minecraft_launcher_lib \
+            --hidden-import PIL \
+            --hidden-import PIL.Image \
+            --hidden-import PIL.ImageTk \
+            --hidden-import PIL._imagingtk \
+            --hidden-import PIL._tkinter_finder \
+            launcher.py
+          chmod +x dist/manille-et-mathis-launcher
+      - name: Préparer l'AppDir
+        run: |
+          rm -rf ManilleEtMathis.AppDir
+          mkdir -p ManilleEtMathis.AppDir/usr/bin
+          mkdir -p ManilleEtMathis.AppDir/usr/share/applications
+          mkdir -p ManilleEtMathis.AppDir/usr/share/icons/hicolor/256x256/apps
+
+          cp dist/manille-et-mathis-launcher ManilleEtMathis.AppDir/usr/bin/manille-et-mathis-launcher
+
+          cat > ManilleEtMathis.AppDir/AppRun <<'APP'
+          #!/bin/sh
+          HERE="$(dirname "$(readlink -f "$0")")"
+          exec "$HERE/usr/bin/manille-et-mathis-launcher" "$@"
+          APP
+          chmod +x ManilleEtMathis.AppDir/AppRun
+
+          cat > ManilleEtMathis.AppDir/manille-et-mathis-launcher.desktop <<'DESKTOP'
+          [Desktop Entry]
+          Type=Application
+          Name=Manille et Mathis Launcher
+          Comment=Launcher Minecraft Manille et Mathis
+          Exec=manille-et-mathis-launcher
+          Icon=manille-et-mathis-launcher
+          Categories=Game;
+          Terminal=false
+          DESKTOP
+
+          cp ManilleEtMathis.AppDir/manille-et-mathis-launcher.desktop \
+            ManilleEtMathis.AppDir/usr/share/applications/manille-et-mathis-launcher.desktop
+
+          if [ -f logo.png ]; then
+            cp logo.png ManilleEtMathis.AppDir/manille-et-mathis-launcher.png
+            cp logo.png ManilleEtMathis.AppDir/usr/share/icons/hicolor/256x256/apps/manille-et-mathis-launcher.png
+          else
+            echo "logo.png est requis pour l'icône AppImage"
+            exit 1
+          fi
+      - name: Télécharger appimagetool
+        run: |
+          curl -L --fail --retry 3 \
+            -o appimagetool-x86_64.AppImage \
+            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x appimagetool-x86_64.AppImage
+      - name: Construire l'AppImage
+        env:
+          ARCH: x86_64
+        run: |
+          ./appimagetool-x86_64.AppImage --appimage-extract-and-run \
+            ManilleEtMathis.AppDir \
+            Manille-et-Mathis-Launcher-Linux-x86_64.AppImage
+          chmod +x Manille-et-Mathis-Launcher-Linux-x86_64.AppImage
+          file Manille-et-Mathis-Launcher-Linux-x86_64.AppImage
+          sha256sum Manille-et-Mathis-Launcher-Linux-x86_64.AppImage \
+            > Manille-et-Mathis-Launcher-Linux-x86_64.AppImage.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: Launcher-Linux
-          path: "dist/Manille-et-Mathis-Linux"
+          name: Launcher-Linux-AppImage
+          path: |
+            Manille-et-Mathis-Launcher-Linux-x86_64.AppImage
+            Manille-et-Mathis-Launcher-Linux-x86_64.AppImage.sha256
 
   publier-release:
     needs: [build-windows, build-macos, build-linux]
