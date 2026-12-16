@@ -4,7 +4,6 @@ import json
 import ssl
 import shutil
 import zipfile
-import tarfile
 import shlex
 import urllib.request
 import urllib.parse
@@ -28,7 +27,7 @@ ssl._create_default_https_context = lambda: ssl.create_default_context(cafile=ce
 
 NOM_SERVEUR = "Manille et Mathis"
 VERSION_MC = "1.12.2"
-VERSION_LAUNCHER = "1.0.25"
+VERSION_LAUNCHER = "1.0.26"
 URL_PACK_ZIP = "https://worldofdisneycraft.fr/packserveurs.zip"
 URL_UPDATE_JSON = "https://raw.githubusercontent.com/mathispeltier08-sketch/launcher-custom/main/update.json"
 URL_EVENEMENT_JSON = "https://raw.githubusercontent.com/mathispeltier08-sketch/launcher-custom/main/evenement.json"
@@ -56,7 +55,7 @@ FICHIER_SESSION_AUTH = os.path.join(DOSSIER_JEU, "config", "manilleauth-session.
 
 class BoutonArrondi(tk.Canvas):
     def __init__(self, parent, texte, commande, largeur=210, hauteur=44,
-                 couleur="#49315F", survol="#60427A", texte_couleur="#FFFFFF",
+                 couleur="#2D684F", survol="#3F9271", texte_couleur="#FFFFFF",
                  rayon=18, police=("Segoe UI", 10, "bold")):
         super().__init__(parent, width=largeur, height=hauteur, bg=parent.cget("bg"),
                          highlightthickness=0, bd=0, cursor="hand2")
@@ -81,14 +80,14 @@ class BoutonArrondi(tk.Canvas):
 
     def _dessiner(self, couleur):
         self.delete("all")
-        self._forme(couleur if self.actif else "#443B4D")
+        self._forme(couleur if self.actif else "#3D4D4B")
         self.create_text(self.largeur/2, self.hauteur/2, text=self.texte,
-                         fill=self.texte_couleur if self.actif else "#93899D",
+                         fill=self.texte_couleur if self.actif else "#A5B6B0",
                          font=self.police)
 
     def _clic(self, event=None):
         if self.actif and self.commande:
-            self._dessiner("#754EB0")
+            self._dessiner("#C38D3C")
             self.after(90, lambda: self._dessiner(self.survol))
             self.commande()
 
@@ -106,7 +105,7 @@ class LauncherApp:
         self.root.title(NOM_SERVEUR)
         self.root.geometry("1000x640")
         self.root.minsize(860, 560)
-        self.root.configure(bg="#101018")
+        self.root.configure(bg="#0C151D")
 
         ico = chemin_ressource("icone.ico")
         if os.path.exists(ico):
@@ -125,11 +124,11 @@ class LauncherApp:
         self.cible_evenement = None
         self.apres_decompte = None
 
-        self.canvas = tk.Canvas(root, bg="#101018", highlightthickness=0)
+        self.canvas = tk.Canvas(root, bg="#0C151D", highlightthickness=0)
         self.canvas.pack(fill="both", expand=True)
         self.charger_images()
 
-        self.interface = tk.Frame(self.canvas, bg="#15131D")
+        self.interface = tk.Frame(self.canvas, bg="#14212A")
         self.fenetre_interface = self.canvas.create_window(0, 0, anchor="nw", window=self.interface)
         self.root.bind("<Configure>", self.redimensionner)
 
@@ -142,7 +141,7 @@ class LauncherApp:
         self.root.after(250, self.demarrer_verification_mise_a_jour)
 
     def charger_images(self):
-        fond = chemin_ressource("fond_anniversaire.png")
+        fond = chemin_ressource("fond_survie_noel.png")
         logo = chemin_ressource("logo.png")
         if os.path.exists(fond):
             image = Image.open(fond).convert("RGB")
@@ -188,33 +187,33 @@ class LauncherApp:
 
     def afficher_bienvenue(self):
         self.vider_interface()
-        panneau = tk.Frame(self.interface, bg="#17141F", highlightthickness=1,
-                           highlightbackground="#4B3A60")
+        panneau = tk.Frame(self.interface, bg="#17262D", highlightthickness=1,
+                           highlightbackground="#3E6056")
         panneau.place(relx=.5, rely=.5, anchor="center", width=420, height=510)
         self.logo(panneau, (24, 16))
         tk.Label(panneau, text="Connexion à votre compte Manille et Mathis",
-                 font=("Segoe UI", 10), bg="#17141F", fg="#BCA8D0").pack(pady=(0, 14))
+                 font=("Segoe UI", 10), bg="#17262D", fg="#C4DAD0").pack(pady=(0, 14))
         tk.Label(panneau, text="PSEUDO OU ADRESSE E-MAIL",
-                 font=("Segoe UI", 10, "bold"), bg="#17141F", fg="#FFFFFF",
+                 font=("Segoe UI", 10, "bold"), bg="#17262D", fg="#FFFFFF",
                  anchor="w").pack(fill="x", padx=54, pady=(0, 5))
         self.entree_pseudo = tk.Entry(panneau, font=("Segoe UI", 13), justify="left",
-            bg="#262130", fg="#FFFFFF", insertbackground="#FFFFFF", relief="flat",
-            highlightthickness=1, highlightbackground="#554567", highlightcolor="#956ECA")
+            bg="#26373B", fg="#FFFFFF", insertbackground="#FFFFFF", relief="flat",
+            highlightthickness=1, highlightbackground="#46625B", highlightcolor="#A6C98C")
         self.entree_pseudo.pack(ipady=10, ipadx=12, padx=54, fill="x", pady=(0, 12))
         tk.Label(panneau, text="MOT DE PASSE",
-                 font=("Segoe UI", 10, "bold"), bg="#17141F", fg="#FFFFFF",
+                 font=("Segoe UI", 10, "bold"), bg="#17262D", fg="#FFFFFF",
                  anchor="w").pack(fill="x", padx=54, pady=(0, 5))
         self.entree_mot_de_passe = tk.Entry(panneau, font=("Segoe UI", 13),
-            justify="left", show="•", bg="#262130", fg="#FFFFFF",
+            justify="left", show="•", bg="#26373B", fg="#FFFFFF",
             insertbackground="#FFFFFF", relief="flat", highlightthickness=1,
-            highlightbackground="#554567", highlightcolor="#956ECA")
+            highlightbackground="#46625B", highlightcolor="#A6C98C")
         self.entree_mot_de_passe.pack(ipady=10, ipadx=12, padx=54, fill="x", pady=(0, 20))
         self.entree_pseudo.bind("<Return>", lambda e: self.entree_mot_de_passe.focus_set())
         self.entree_mot_de_passe.bind("<Return>", lambda e: self.se_connecter())
         BoutonArrondi(panneau, "●  Se connecter", self.se_connecter, largeur=290,
-                      couleur="#8253C7", survol="#9766DD").pack(pady=(0, 10))
+                      couleur="#30745A", survol="#3F9271").pack(pady=(0, 10))
         BoutonArrondi(panneau, "＋  Inscription", lambda: webbrowser.open(URL_INSCRIPTION),
-                      largeur=290, couleur="#2B2536", survol="#443456").pack()
+                      largeur=290, couleur="#26383B", survol="#35564C").pack()
 
     def se_connecter(self):
         identifiant = self.entree_pseudo.get().strip()
@@ -298,49 +297,49 @@ class LauncherApp:
 
     def afficher_interface_connectee(self):
         self.vider_interface()
-        self.interface.configure(bg="#111019")
-        self.bg_interface_label = tk.Label(self.interface, image=self.fond_tk, bg="#111019", bd=0)
+        self.interface.configure(bg="#111C24")
+        self.bg_interface_label = tk.Label(self.interface, image=self.fond_tk, bg="#111C24", bd=0)
         self.bg_interface_label.place(x=0, y=0, relwidth=1, relheight=1)
 
-        self.sidebar = tk.Frame(self.interface, bg="#17141F", width=245, highlightthickness=1, highlightbackground="#30283A")
+        self.sidebar = tk.Frame(self.interface, bg="#17262D", width=245, highlightthickness=1, highlightbackground="#334541")
         self.sidebar.pack(side="left", fill="y")
         self.sidebar.pack_propagate(False)
         self.logo(self.sidebar, (20, 18))
 
         pseudo = self.config.get("pseudo", "")
-        self.profil_frame = tk.Frame(self.sidebar, bg="#17141F")
+        self.profil_frame = tk.Frame(self.sidebar, bg="#17262D")
         self.profil_frame.pack(pady=(0, 18))
-        self.avatar_label = tk.Label(self.profil_frame, bg="#17141F", bd=0,
+        self.avatar_label = tk.Label(self.profil_frame, bg="#17262D", bd=0,
                                      width=52, height=52, compound="center")
         self.avatar_label.pack(side="left", padx=(0, 10))
         self.avatar_label.pack_propagate(False)
         tk.Label(self.profil_frame, text=pseudo, font=("Segoe UI", 13, "bold"),
-                 bg="#17141F", fg="#FFFFFF").pack(side="left")
+                 bg="#17262D", fg="#FFFFFF").pack(side="left")
         threading.Thread(target=self.charger_tete_skin, args=(pseudo,), daemon=True).start()
 
         BoutonArrondi(self.sidebar, "⌂  Accueil", lambda: self.changer_page("jouer"),
-                      couleur="#2B2536", survol="#443456").pack(pady=5)
+                      couleur="#26383B", survol="#35564C").pack(pady=5)
         BoutonArrondi(self.sidebar, "⚙  Paramètres", lambda: self.changer_page("parametres"),
-                      couleur="#2B2536", survol="#443456").pack(pady=5)
+                      couleur="#26383B", survol="#35564C").pack(pady=5)
         BoutonArrondi(self.sidebar, "↪  Se déconnecter", self.se_deconnecter,
-                      couleur="#2B2536", survol="#673B50").pack(side="bottom", pady=24)
+                      couleur="#26383B", survol="#873F3D").pack(side="bottom", pady=24)
 
-        self.zone_droite = tk.Frame(self.interface, bg="#111019")
+        self.zone_droite = tk.Frame(self.interface, bg="#111C24")
         self.zone_droite.pack(side="left", fill="both", expand=True)
-        self.zone_background = tk.Label(self.zone_droite, image=self.fond_tk, bg="#111019", bd=0)
+        self.zone_background = tk.Label(self.zone_droite, image=self.fond_tk, bg="#111C24", bd=0)
         self.zone_background.place(x=0, y=0, relwidth=1, relheight=1)
-        self.contenu = tk.Frame(self.zone_droite, bg="#111019", highlightthickness=0)
+        self.contenu = tk.Frame(self.zone_droite, bg="#111C24", highlightthickness=0)
         self.contenu.pack(fill="both", expand=True, padx=52, pady=(52, 126))
 
-        self.footer = tk.Frame(self.zone_droite, bg="#17141F", height=88)
+        self.footer = tk.Frame(self.zone_droite, bg="#17262D", height=88)
         self.footer.pack(fill="x", side="bottom")
         self.footer.pack_propagate(False)
         self.label_statut = tk.Label(self.footer, text="", font=("Segoe UI", 9),
-                                     bg="#17141F", fg="#BCA8D0")
+                                     bg="#17262D", fg="#C4DAD0")
         self.label_statut.pack(side="left", padx=28)
         self.btn_jouer = BoutonArrondi(self.footer, "▶  Jouer", self.demarrer_lancement,
-                                       largeur=220, hauteur=48, couleur="#8253C7",
-                                       survol="#9969DD", rayon=20,
+                                       largeur=220, hauteur=48, couleur="#30745A",
+                                       survol="#3F9271", rayon=20,
                                        police=("Segoe UI", 12, "bold"))
         self.btn_jouer.pack(side="right", padx=30, pady=20)
         self.changer_page("jouer")
@@ -358,7 +357,7 @@ class LauncherApp:
         for widget in self.contenu.winfo_children():
             widget.destroy()
         self.contenu_background = tk.Label(
-            self.contenu, image=self.fond_tk, bg="#111019", bd=0
+            self.contenu, image=self.fond_tk, bg="#111C24", bd=0
         )
         self.contenu_background.place(x=0, y=0, relwidth=1, relheight=1)
         if page == "jouer":
@@ -388,39 +387,39 @@ class LauncherApp:
             pass
 
     def afficher_page_parametres(self):
-        panneau = tk.Frame(self.contenu, bg="#17141F")
+        panneau = tk.Frame(self.contenu, bg="#17262D")
         panneau.place(relx=.5, rely=.5, anchor="center", width=430, height=390)
         tk.Label(panneau, text="Paramètres", font=("Segoe UI", 22, "bold"),
-                 bg="#17141F", fg="#FFFFFF").pack(pady=(18, 18))
+                 bg="#17262D", fg="#FFFFFF").pack(pady=(18, 18))
         ram = tk.IntVar(value=self.config.get("ram", 4))
         valeur = tk.Label(panneau, text=f"Mémoire RAM : {ram.get()} Go",
-                          font=("Segoe UI", 12, "bold"), bg="#17141F", fg="#BCA8D0")
+                          font=("Segoe UI", 12, "bold"), bg="#17262D", fg="#C4DAD0")
         valeur.pack()
         tk.Scale(panneau, from_=2, to=16, orient="horizontal", variable=ram,
-                 showvalue=False, length=300, bg="#17141F", fg="#FFFFFF",
-                 troughcolor="#31283C", highlightthickness=0,
-                 activebackground="#8253C7",
+                 showvalue=False, length=300, bg="#17262D", fg="#FFFFFF",
+                 troughcolor="#29423D", highlightthickness=0,
+                 activebackground="#30745A",
                  command=lambda v: valeur.config(text=f"Mémoire RAM : {int(float(v))} Go")).pack(pady=12)
         logs = tk.BooleanVar(value=self.config.get("logs", False))
         tk.Checkbutton(panneau, text="Afficher la console de logs", variable=logs,
-                       font=("Segoe UI", 10), bg="#17141F", fg="#FFFFFF",
-                       selectcolor="#2B2536", activebackground="#17141F",
+                       font=("Segoe UI", 10), bg="#17262D", fg="#FFFFFF",
+                       selectcolor="#26383B", activebackground="#17262D",
                        activeforeground="#FFFFFF").pack(pady=8)
         def enregistrer():
             self.config.update(ram=ram.get(), logs=logs.get())
             self.sauvegarder_config()
             self.maj_statut("Paramètres enregistrés")
         BoutonArrondi(panneau, "✓  Enregistrer", enregistrer, largeur=220,
-                      couleur="#8253C7", survol="#9766DD").pack(pady=(12, 8))
+                      couleur="#30745A", survol="#3F9271").pack(pady=(12, 8))
         dh_installe = self.config.get("distant_horizons", False)
         texte_dh = "Supprimer Distant Horizons" if dh_installe else "Installer Distant Horizons"
-        couleur_dh = "#673B50" if dh_installe else "#2F7658"
+        couleur_dh = "#873F3D" if dh_installe else "#2F7658"
         BoutonArrondi(panneau, texte_dh, self.basculer_distant_horizons, largeur=260,
                       couleur=couleur_dh,
-                      survol="#4B936F" if not dh_installe else "#8B506B").pack(pady=6)
+                      survol="#4B936F" if not dh_installe else "#AC5B54").pack(pady=6)
         tk.Label(
             panneau, text=f"Version du launcher : {VERSION_LAUNCHER}",
-            font=("Segoe UI", 9), bg="#17141F", fg="#93899D"
+            font=("Segoe UI", 9), bg="#17262D", fg="#A5B6B0"
         ).pack(pady=(7, 0))
 
     def chemins_distant_horizons(self):
@@ -477,14 +476,14 @@ class LauncherApp:
     def afficher_page_jouer(self):
         # Canvas utilisé pour obtenir du texte sans aucun fond opaque.
         self.canvas_evenement = tk.Canvas(
-            self.contenu, bg="#111019", highlightthickness=0, bd=0
+            self.contenu, bg="#111C24", highlightthickness=0, bd=0
         )
         self.canvas_evenement.place(x=0, y=0, relwidth=1, relheight=1)
         self.image_evenement_id = self.canvas_evenement.create_image(
             0, 0, anchor="nw", image=self.fond_tk
         )
         self.titre_evenement_id = self.canvas_evenement.create_text(
-            0, 0, text="Prochain événement", fill="#E0CFF4",
+            0, 0, text="Survie de Noël", fill="#D8E9DB",
             font=("Segoe UI", 15)
         )
         self.decompte_evenement_id = self.canvas_evenement.create_text(
@@ -492,7 +491,7 @@ class LauncherApp:
             font=("Segoe UI", 34, "bold")
         )
         self.date_evenement_id = self.canvas_evenement.create_text(
-            0, 0, text="", fill="#D0B9E6", font=("Segoe UI", 11)
+            0, 0, text="", fill="#C1E1E2", font=("Segoe UI", 11)
         )
         self.canvas_evenement.bind("<Configure>", self.positionner_evenement)
         threading.Thread(target=self.charger_evenement, daemon=True).start()
@@ -532,7 +531,7 @@ class LauncherApp:
         reste = self.cible_evenement - datetime.now(timezone.utc)
         secondes = max(0, int(reste.total_seconds()))
         if secondes == 0:
-            texte = "C'est maintenant !"
+            texte = "La survie est ouverte !"
         else:
             jours, secondes = divmod(secondes, 86400)
             heures, secondes = divmod(secondes, 3600)
@@ -547,16 +546,16 @@ class LauncherApp:
         self.afficher_bienvenue()
 
     def creer_ecran_chargement(self):
-        self.chargement = tk.Frame(self.interface, bg="#111019")
+        self.chargement = tk.Frame(self.interface, bg="#111C24")
         self.chargement.place(relx=0, rely=0, relwidth=1, relheight=1)
         self.chargement.lift()
         self.label_update = tk.Label(self.chargement, text="Vérification…",
-            font=("Segoe UI", 15, "bold"), bg="#17141F", fg="#FFFFFF")
+            font=("Segoe UI", 15, "bold"), bg="#17262D", fg="#FFFFFF")
         self.label_update.place(relx=.5, rely=.48, anchor="center")
-        self.barre = tk.Canvas(self.chargement, width=320, height=8, bg="#292431",
+        self.barre = tk.Canvas(self.chargement, width=320, height=8, bg="#273B3C",
                                highlightthickness=0)
         self.barre.place(relx=.5, rely=.55, anchor="center")
-        self.barre_id = self.barre.create_rectangle(0, 0, 0, 8, fill="#8253C7", outline="")
+        self.barre_id = self.barre.create_rectangle(0, 0, 0, 8, fill="#30745A", outline="")
 
     def maj_ecran_update(self, texte, pourcentage=0):
         def f():
@@ -621,7 +620,7 @@ class LauncherApp:
             self.root.after(0, afficher_erreur)
 
     def telecharger_mise_a_jour(self, version, url, hash_attendu, plateforme):
-        suffixes = {"windows": ".exe", "linux": ".tar.gz", "macos_intel": ".zip"}
+        suffixes = {"windows": ".exe", "linux": ".AppImage", "macos_intel": ".zip"}
         fd, chemin = tempfile.mkstemp(prefix="launcher_update_", suffix=suffixes[plateforme])
         os.close(fd)
         requete = urllib.request.Request(url, headers={"User-Agent": "Manille-et-Mathis-Launcher"})
@@ -664,21 +663,29 @@ class LauncherApp:
     def installer_mise_a_jour_linux(self, archive):
         if not getattr(sys, "frozen", False):
             raise RuntimeError("La mise à jour Linux nécessite la version compilée du launcher.")
-        dossier = tempfile.mkdtemp(prefix="launcher_linux_update_")
-        with tarfile.open(archive, "r:gz") as paquet:
-            paquet.extractall(dossier, filter="data")
-        candidats = [p for p in Path(dossier).rglob("*") if p.is_file()]
-        if not candidats:
-            raise RuntimeError("Binaire Linux absent de l’archive.")
-        nouveau = candidats[0]
-        cible = Path(sys.executable).resolve()
+        chemin_appimage = os.environ.get("APPIMAGE")
+        if not chemin_appimage:
+            raise RuntimeError("Impossible de trouver le fichier AppImage à mettre à jour.")
+        cible = Path(chemin_appimage).resolve()
+        if not cible.is_file():
+            raise RuntimeError(f"Fichier AppImage introuvable : {cible}")
+        fd, temporaire = tempfile.mkstemp(
+            prefix=f".{cible.name}.", suffix=".tmp", dir=str(cible.parent)
+        )
+        os.close(fd)
+        try:
+            shutil.copyfile(archive, temporaire)
+            os.chmod(temporaire, 0o755)
+            os.replace(temporaire, cible)
+        finally:
+            if os.path.exists(temporaire):
+                os.remove(temporaire)
+
         script = Path(tempfile.gettempdir()) / "maj_launcher_linux.sh"
         script.write_text(
             "#!/bin/sh\nsleep 2\n"
-            f"cp {shlex.quote(str(nouveau))} {shlex.quote(str(cible))}\n"
-            f"chmod +x {shlex.quote(str(cible))}\n"
-            f"rm -rf {shlex.quote(dossier)} {shlex.quote(archive)}\n"
             f"nohup {shlex.quote(str(cible))} >/dev/null 2>&1 &\n"
+            f"rm -f -- {shlex.quote(str(archive))}\n"
             f"rm -- {shlex.quote(str(script))}\n",
             encoding="utf-8",
         )
@@ -721,15 +728,15 @@ class LauncherApp:
         with open(FICHIER_CONFIG,"w",encoding="utf-8") as f:json.dump(self.config,f,indent=2)
 
     def ouvrir_parametres(self):
-        win=tk.Toplevel(self.root); win.title("Paramètres"); win.geometry("360x250"); win.configure(bg="#17141F"); win.grab_set()
-        tk.Label(win,text="Mémoire RAM",font=("Segoe UI",13,"bold"),bg="#17141F",fg="white").pack(pady=(24,8))
+        win=tk.Toplevel(self.root); win.title("Paramètres"); win.geometry("360x250"); win.configure(bg="#17262D"); win.grab_set()
+        tk.Label(win,text="Mémoire RAM",font=("Segoe UI",13,"bold"),bg="#17262D",fg="white").pack(pady=(24,8))
         ram=tk.IntVar(value=self.config.get("ram",4))
-        valeur=tk.Label(win,text=f"{ram.get()} Go",bg="#17141F",fg="#BCA8D0",font=("Segoe UI",11)); valeur.pack()
-        tk.Scale(win,from_=2,to=16,orient="horizontal",variable=ram,showvalue=False,length=250,bg="#17141F",troughcolor="#31283C",highlightthickness=0,command=lambda v:valeur.config(text=f"{int(float(v))} Go")).pack(pady=8)
+        valeur=tk.Label(win,text=f"{ram.get()} Go",bg="#17262D",fg="#C4DAD0",font=("Segoe UI",11)); valeur.pack()
+        tk.Scale(win,from_=2,to=16,orient="horizontal",variable=ram,showvalue=False,length=250,bg="#17262D",troughcolor="#29423D",highlightthickness=0,command=lambda v:valeur.config(text=f"{int(float(v))} Go")).pack(pady=8)
         logs=tk.BooleanVar(value=self.config.get("logs",False))
-        tk.Checkbutton(win,text="Afficher la console de logs",variable=logs,bg="#17141F",fg="white",selectcolor="#2B2536",activebackground="#17141F").pack(pady=5)
+        tk.Checkbutton(win,text="Afficher la console de logs",variable=logs,bg="#17262D",fg="white",selectcolor="#26383B",activebackground="#17262D").pack(pady=5)
         def save(): self.config.update(ram=ram.get(),logs=logs.get()); self.sauvegarder_config(); win.destroy()
-        BoutonArrondi(win,"Enregistrer",save,largeur=190,couleur="#8253C7",survol="#9766DD").pack(pady=12)
+        BoutonArrondi(win,"Enregistrer",save,largeur=190,couleur="#30745A",survol="#3F9271").pack(pady=12)
 
     def maj_statut(self, texte):
         self.root.after(0,lambda:self.label_statut.config(text=texte) if hasattr(self,"label_statut") and self.label_statut.winfo_exists() else None)
