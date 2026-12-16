@@ -19,10 +19,10 @@ jobs:
       - name: Installer les dependances
         run: |
           python -m pip install --upgrade pip
-          pip install minecraft-launcher-lib pyinstaller pillow
+          pip install minecraft-launcher-lib pyinstaller pillow certifi
       - name: Compiler pour Windows
         run: |
-          python -m PyInstaller --onefile --noconsole --icon=icone.ico --add-data "icone.ico;." --name "Manille-et-Mathis-Windows" launcher.py
+          python -m PyInstaller --onefile --noconsole --icon=icone.ico --add-data "icone.ico;." --add-data "fond_survie_noel.png;." --add-data "logo.png;." --collect-all certifi --collect-all minecraft_launcher_lib --hidden-import PIL._imagingtk --hidden-import PIL._tkinter_finder --name "Manille-et-Mathis-Windows" launcher.py
       - uses: actions/upload-artifact@v4
         with:
           name: Launcher-Windows
@@ -38,10 +38,10 @@ jobs:
       - name: Installer les dependances
         run: |
           python3 -m pip install --upgrade pip
-          pip3 install minecraft-launcher-lib pyinstaller pillow
+          pip3 install minecraft-launcher-lib pyinstaller pillow certifi
       - name: Compiler pour macOS
         run: |
-          python3 -m PyInstaller --onedir --windowed --icon=icone.ico --add-data "icone.ico:." --name "Manille et Mathis" launcher.py
+          python3 -m PyInstaller --onedir --windowed --icon=icone.ico --add-data "icone.ico:." --add-data "fond_survie_noel.png:." --add-data "logo.png:." --collect-all certifi --collect-all minecraft_launcher_lib --hidden-import PIL._imagingtk --hidden-import PIL._tkinter_finder --name "Manille et Mathis" launcher.py
           cd dist && zip -r "Manille-et-Mathis-macOS.zip" "Manille et Mathis.app"
       - uses: actions/upload-artifact@v4
         with:
@@ -70,7 +70,7 @@ jobs:
             --windowed \
             --noupx \
             --name manille-et-mathis-launcher \
-            --add-data "fond_anniversaire.png:." \
+            --add-data "fond_survie_noel.png:." \
             --add-data "logo.png:." \
             --collect-all certifi \
             --collect-all minecraft_launcher_lib \

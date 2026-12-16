@@ -8,6 +8,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: launcher-auto-build
+  cancel-in-progress: true
+
 jobs:
   windows:
     runs-on: windows-latest
@@ -32,7 +36,7 @@ jobs:
             --noupx `
             --name launcher `
             --icon "icone.ico" `
-            --add-data "fond_anniversaire.png;." `
+            --add-data "fond_survie_noel.png;." `
             --add-data "logo.png;." `
             --collect-all certifi `
             --collect-all minecraft_launcher_lib `
@@ -66,6 +70,14 @@ jobs:
             installer/Manille-et-Mathis-Launcher-Setup.exe
             installer/Manille-et-Mathis-Launcher-Setup.exe.sha256
 
+      - name: Préparer le SHA-256 pour le manifeste
+        shell: powershell
+        run: Copy-Item installer/Manille-et-Mathis-Launcher-Setup.exe.sha256 windows.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-sha256
+          path: windows.sha256
+
   linux-appimage:
     runs-on: ubuntu-22.04
     steps:
@@ -92,7 +104,7 @@ jobs:
             --windowed \
             --noupx \
             --name manille-et-mathis-launcher \
-            --add-data "fond_anniversaire.png:." \
+            --add-data "fond_survie_noel.png:." \
             --add-data "logo.png:." \
             --collect-all certifi \
             --collect-all minecraft_launcher_lib \
@@ -160,6 +172,7 @@ jobs:
           file Manille-et-Mathis-Launcher-Linux-x86_64.AppImage
           sha256sum Manille-et-Mathis-Launcher-Linux-x86_64.AppImage \
             > Manille-et-Mathis-Launcher-Linux-x86_64.AppImage.sha256
+          cp Manille-et-Mathis-Launcher-Linux-x86_64.AppImage.sha256 linux.sha256
 
       - name: Publier l'AppImage Linux dans la release
         uses: softprops/action-gh-release@v2
@@ -172,6 +185,10 @@ jobs:
           files: |
             Manille-et-Mathis-Launcher-Linux-x86_64.AppImage
             Manille-et-Mathis-Launcher-Linux-x86_64.AppImage.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-sha256
+          path: linux.sha256
 
   macos-intel:
     runs-on: macos-15-intel
@@ -199,7 +216,7 @@ jobs:
             --noupx \
             --target-architecture x86_64 \
             --name launcher \
-            --add-data "fond_anniversaire.png:." \
+            --add-data "fond_survie_noel.png:." \
             --add-data "logo.png:." \
             --collect-all certifi \
             --collect-all minecraft_launcher_lib \
@@ -228,3 +245,43 @@ jobs:
           files: |
             Manille-et-Mathis-Launcher-macOS-Intel.zip
             Manille-et-Mathis-Launcher-macOS-Intel.zip.sha256
+
+      - name: Préparer le SHA-256 pour le manifeste
+        run: cp Manille-et-Mathis-Launcher-macOS-Intel.zip.sha256 macos_intel.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-intel-sha256
+          path: macos_intel.sha256
+
+  update-manifest:
+    if: github.ref == 'refs/heads/main'
+    needs: [windows, linux-appimage, macos-intel]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: "*-sha256"
+          path: update-hashes
+          merge-multiple: true
+
+      - name: Générer le manifeste des mises à jour
+        run: python .github/scripts/generate_update_manifest.py --hash-dir update-hashes
+
+      - name: Publier le manifeste sur main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add update.json
+          if git diff --cached --quiet; then
+            echo "Le manifeste est déjà à jour."
+            exit 0
+          fi
+          main_sha="$(git ls-remote origin refs/heads/main | cut -f1)"
+          if [ "$(git rev-parse HEAD)" != "$main_sha" ]; then
+            echo "main a avancé pendant la compilation; refus de publier un manifeste périmé."
+            exit 1
+          fi
+          git commit -m "Update launcher auto-update manifest"
+          git push origin HEAD:main
