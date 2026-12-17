@@ -30,7 +30,7 @@ ssl._create_default_https_context = lambda: ssl.create_default_context(cafile=ce
 
 NOM_SERVEUR = "Manille et Mathis"
 VERSION_MC = "1.12.2"
-VERSION_LAUNCHER = "1.0.29"
+VERSION_LAUNCHER = "1.0.30"
 URL_PACK_ZIP = "https://worldofdisneycraft.fr/packserveurs.zip"
 URL_UPDATE_JSON = "https://raw.githubusercontent.com/mathispeltier08-sketch/launcher-custom/main/update.json"
 URL_EVENEMENT_JSON = "https://raw.githubusercontent.com/mathispeltier08-sketch/launcher-custom/main/evenement.json"
@@ -634,8 +634,8 @@ class LauncherApp:
         self.bg_interface_label.place(x=0, y=0, relwidth=1, relheight=1)
 
         self.sidebar = tk.Frame(self.interface, bg="#17262D", width=245, highlightthickness=1, highlightbackground="#334541")
-        self.sidebar.pack(side="left", fill="y")
         self.sidebar.pack_propagate(False)
+        self.sidebar.pack(side="left", fill="y")
         self.logo(self.sidebar, (20, 18))
 
         pseudo = self.config.get("pseudo", "")
@@ -675,14 +675,6 @@ class LauncherApp:
                                        police=("Segoe UI", 12, "bold"))
         self.btn_jouer.pack(side="right", padx=30, pady=20)
         self.changer_page("jouer")
-        self.animer_sidebar(0)
-
-    def animer_sidebar(self, largeur):
-        cible = 245
-        largeur = min(cible, largeur + 25)
-        self.sidebar.config(width=largeur)
-        if largeur < cible:
-            self.root.after(12, lambda: self.animer_sidebar(largeur))
 
     def changer_page(self, page):
         self.page_active = page
