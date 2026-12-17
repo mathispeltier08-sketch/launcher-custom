@@ -30,7 +30,7 @@ ssl._create_default_https_context = lambda: ssl.create_default_context(cafile=ce
 
 NOM_SERVEUR = "Manille et Mathis"
 VERSION_MC = "1.12.2"
-VERSION_LAUNCHER = "1.0.27"
+VERSION_LAUNCHER = "1.0.28"
 URL_PACK_ZIP = "https://worldofdisneycraft.fr/packserveurs.zip"
 URL_UPDATE_JSON = "https://raw.githubusercontent.com/mathispeltier08-sketch/launcher-custom/main/update.json"
 URL_EVENEMENT_JSON = "https://raw.githubusercontent.com/mathispeltier08-sketch/launcher-custom/main/evenement.json"
@@ -143,6 +143,7 @@ class LauncherApp:
         self.cible_evenement = None
         self.apres_decompte = None
         self.inscription_en_cours = False
+        self.apres_animation_inscription = None
 
         self.canvas = tk.Canvas(root, bg="#0C151D", highlightthickness=0)
         self.canvas.pack(fill="both", expand=True)
@@ -198,6 +199,10 @@ class LauncherApp:
             try: self.root.after_cancel(self.apres_decompte)
             except Exception: pass
             self.apres_decompte = None
+        if self.apres_animation_inscription:
+            try: self.root.after_cancel(self.apres_animation_inscription)
+            except Exception: pass
+            self.apres_animation_inscription = None
         for widget in self.interface.winfo_children():
             widget.destroy()
 
@@ -245,73 +250,179 @@ class LauncherApp:
         panneau.place(relx=.5, rely=.5, anchor="center", width=460, height=520)
         self.logo(panneau, (8, 4))
         tk.Label(
-            panneau, text="Créer un compte",
+            panneau, text="Créer ton compte",
             font=("Segoe UI", 20, "bold"), bg="#17262D", fg="#FFFFFF",
-        ).pack(pady=(0, 12))
-
-        tk.Label(
-            panneau, text="PSEUDO (3 À 16 LETTRES, CHIFFRES OU _)",
-            font=("Segoe UI", 9, "bold"), bg="#17262D", fg="#FFFFFF",
-        ).pack(anchor="w", padx=58, pady=(0, 5))
-        self.entree_inscription_pseudo = tk.Entry(
-            panneau, font=("Segoe UI", 12), bg="#26373B", fg="#FFFFFF",
-            insertbackground="#FFFFFF", relief="flat",
-            highlightthickness=1, highlightbackground="#46625B",
-            highlightcolor="#A6C98C",
+        ).pack(pady=(0, 5))
+        self.etiquette_etape_inscription = tk.Label(
+            panneau, text="", font=("Segoe UI", 9), bg="#17262D",
+            fg="#C4DAD0",
         )
-        self.entree_inscription_pseudo.pack(
-            ipady=8, ipadx=10, padx=54, fill="x", pady=(0, 4)
+        self.etiquette_etape_inscription.pack()
+        self.barre_etape_inscription = tk.Canvas(
+            panneau, width=300, height=5, bg="#29423D", highlightthickness=0,
         )
-        tk.Label(
-            panneau, text="Adresse créée automatiquement : pseudo@djmathis.fr",
-            font=("Segoe UI", 8), bg="#17262D", fg="#C4DAD0",
-        ).pack(anchor="w", padx=58, pady=(0, 10))
-
-        tk.Label(
-            panneau, text="MOT DE PASSE",
-            font=("Segoe UI", 9, "bold"), bg="#17262D", fg="#FFFFFF",
-        ).pack(anchor="w", padx=58, pady=(0, 5))
-        self.entree_inscription_mot_de_passe = tk.Entry(
-            panneau, font=("Segoe UI", 12), show="•", bg="#26373B",
-            fg="#FFFFFF", insertbackground="#FFFFFF", relief="flat",
-            highlightthickness=1, highlightbackground="#46625B",
-            highlightcolor="#A6C98C",
+        self.barre_etape_inscription.pack(pady=(8, 10))
+        self.barre_etape_inscription_id = (
+            self.barre_etape_inscription.create_rectangle(
+                0, 0, 100, 5, fill="#A6C98C", outline=""
+            )
         )
-        self.entree_inscription_mot_de_passe.pack(
-            ipady=8, ipadx=10, padx=54, fill="x", pady=(0, 12)
+        self.titre_etape_inscription = tk.Label(
+            panneau, text="", font=("Segoe UI", 17, "bold"),
+            bg="#17262D", fg="#FFFFFF",
         )
-
-        tk.Label(
-            panneau, text="CONFIRMATION DU MOT DE PASSE",
-            font=("Segoe UI", 9, "bold"), bg="#17262D", fg="#FFFFFF",
-        ).pack(anchor="w", padx=58, pady=(0, 5))
-        self.entree_confirmation_mot_de_passe = tk.Entry(
-            panneau, font=("Segoe UI", 12), show="•", bg="#26373B",
-            fg="#FFFFFF", insertbackground="#FFFFFF", relief="flat",
-            highlightthickness=1, highlightbackground="#46625B",
-            highlightcolor="#A6C98C",
-        )
-        self.entree_confirmation_mot_de_passe.pack(
-            ipady=8, ipadx=10, padx=54, fill="x", pady=(0, 16)
-        )
-        self.entree_confirmation_mot_de_passe.bind(
-            "<Return>", lambda e: self.soumettre_inscription()
-        )
-        self.bouton_creer_compte = BoutonArrondi(
-            panneau, "Créer mon compte", self.soumettre_inscription,
-            largeur=290, couleur="#30745A", survol="#3F9271",
-        )
-        self.bouton_creer_compte.pack(pady=(0, 8))
+        self.titre_etape_inscription.pack(pady=(0, 8))
+        self.zone_etape_inscription = tk.Frame(panneau, bg="#17262D")
+        self.zone_etape_inscription.pack(fill="both", expand=True)
         BoutonArrondi(
             panneau, "← Retour à la connexion", self.afficher_bienvenue,
             largeur=290, couleur="#26383B", survol="#35564C",
         ).pack()
+        self.pseudo_inscription = ""
+        self.mot_de_passe_inscription = ""
+        self.afficher_etape_inscription(1)
+
+    def afficher_champ_inscription(self, parent, etiquette, masque=None):
+        tk.Label(
+            parent, text=etiquette.upper(),
+            font=("Segoe UI", 9, "bold"), bg="#17262D", fg="#FFFFFF",
+        ).pack(anchor="w", pady=(0, 5))
+        champ = tk.Entry(
+            parent, font=("Segoe UI", 12), show=masque or "",
+            bg="#26373B", fg="#FFFFFF", insertbackground="#FFFFFF",
+            relief="flat", highlightthickness=1,
+            highlightbackground="#46625B", highlightcolor="#A6C98C",
+        )
+        champ.pack(ipady=8, fill="x", pady=(0, 14))
+        return champ
+
+    def afficher_etape_inscription(self, etape):
+        if self.apres_animation_inscription:
+            try: self.root.after_cancel(self.apres_animation_inscription)
+            except Exception: pass
+            self.apres_animation_inscription = None
+        self.inscription_etape = etape
+        self.etiquette_etape_inscription.config(text=f"Étape {etape} sur 3")
+        self.barre_etape_inscription.coords(
+            self.barre_etape_inscription_id, 0, 0, etape * 100, 5
+        )
+        for widget in self.zone_etape_inscription.winfo_children():
+            widget.destroy()
+
+        contenu = tk.Frame(self.zone_etape_inscription, bg="#17262D")
+        contenu.place(relx=.5, x=20, y=0, anchor="n", width=330)
+        if etape == 1:
+            self.titre_etape_inscription.config(text="Quel est ton pseudo ?")
+            self.entree_inscription_pseudo = self.afficher_champ_inscription(
+                contenu, "Pseudo (3 à 16 lettres, chiffres ou _)",
+            )
+            tk.Label(
+                contenu, text="Ton adresse sera créée automatiquement.",
+                font=("Segoe UI", 8), bg="#17262D", fg="#C4DAD0",
+            ).pack(anchor="w", pady=(0, 8))
+            bouton = BoutonArrondi(
+                contenu, "Continuer", self.valider_pseudo_inscription,
+                largeur=290, couleur="#30745A", survol="#3F9271",
+            )
+            bouton.pack(pady=(0, 8))
+            self.entree_inscription_pseudo.bind(
+                "<Return>", lambda e: self.valider_pseudo_inscription()
+            )
+            self.entree_inscription_pseudo.focus_set()
+        elif etape == 2:
+            self.titre_etape_inscription.config(
+                text=f"Bienvenue, {self.pseudo_inscription} !"
+            )
+            tk.Label(
+                contenu,
+                text=f"Adresse : {self.email_inscription(self.pseudo_inscription)}",
+                font=("Segoe UI", 8), bg="#17262D", fg="#C4DAD0",
+            ).pack(anchor="w", pady=(0, 8))
+            self.entree_inscription_mot_de_passe = self.afficher_champ_inscription(
+                contenu, "Choisis ton mot de passe", "•",
+            )
+            bouton = BoutonArrondi(
+                contenu, "Continuer", self.valider_mot_de_passe_inscription,
+                largeur=290, couleur="#30745A", survol="#3F9271",
+            )
+            bouton.pack(pady=(0, 8))
+            BoutonArrondi(
+                contenu, "← Modifier le pseudo",
+                lambda: self.afficher_etape_inscription(1),
+                largeur=290, couleur="#26383B", survol="#35564C",
+            ).pack()
+            self.entree_inscription_mot_de_passe.bind(
+                "<Return>", lambda e: self.valider_mot_de_passe_inscription()
+            )
+            self.entree_inscription_mot_de_passe.focus_set()
+        else:
+            self.titre_etape_inscription.config(
+                text="Confirme ton mot de passe"
+            )
+            self.entree_confirmation_mot_de_passe = (
+                self.afficher_champ_inscription(
+                    contenu, "Retape ton mot de passe", "•",
+                )
+            )
+            self.bouton_creer_compte = BoutonArrondi(
+                contenu, "Valider et créer mon compte",
+                self.soumettre_inscription,
+                largeur=300, couleur="#30745A", survol="#3F9271",
+            )
+            self.bouton_creer_compte.pack(pady=(0, 8))
+            BoutonArrondi(
+                contenu, "← Retour au mot de passe",
+                lambda: self.afficher_etape_inscription(2),
+                largeur=290, couleur="#26383B", survol="#35564C",
+            ).pack()
+            self.entree_confirmation_mot_de_passe.bind(
+                "<Return>", lambda e: self.soumettre_inscription()
+            )
+            self.entree_confirmation_mot_de_passe.focus_set()
+
+        self.animer_etape_inscription(contenu)
+
+    def animer_etape_inscription(self, contenu):
+        def deplacer(decalage):
+            if not contenu.winfo_exists():
+                return
+            contenu.place_configure(x=decalage)
+            if decalage > 0:
+                self.apres_animation_inscription = self.root.after(
+                    16, lambda: deplacer(max(0, decalage - 4))
+                )
+            else:
+                self.apres_animation_inscription = None
+
+        deplacer(20)
+
+    def valider_pseudo_inscription(self):
+        pseudo = self.entree_inscription_pseudo.get().strip()
+        if not re.fullmatch(r"[A-Za-z0-9_]{3,16}", pseudo):
+            messagebox.showwarning(
+                "Inscription",
+                "Le pseudo doit contenir 3 à 16 lettres sans accent, chiffres ou tirets bas.",
+                parent=self.root,
+            )
+            return
+        self.pseudo_inscription = pseudo
+        self.afficher_etape_inscription(2)
+
+    def valider_mot_de_passe_inscription(self):
+        mot_de_passe = self.entree_inscription_mot_de_passe.get()
+        if not mot_de_passe:
+            messagebox.showwarning(
+                "Inscription", "Entre un mot de passe.", parent=self.root
+            )
+            return
+        self.mot_de_passe_inscription = mot_de_passe
+        self.afficher_etape_inscription(3)
 
     def soumettre_inscription(self):
         if self.inscription_en_cours:
             return
-        pseudo = self.entree_inscription_pseudo.get().strip()
-        mot_de_passe = self.entree_inscription_mot_de_passe.get()
+        pseudo = self.pseudo_inscription
+        mot_de_passe = self.mot_de_passe_inscription
         confirmation = self.entree_confirmation_mot_de_passe.get()
         if not re.fullmatch(r"[A-Za-z0-9_]{3,16}", pseudo):
             messagebox.showwarning(
