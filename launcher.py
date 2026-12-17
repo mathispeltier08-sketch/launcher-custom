@@ -14,6 +14,7 @@ import subprocess
 import threading
 import tempfile
 import hashlib
+import http.client
 import uuid
 from datetime import datetime, timezone
 from html.parser import HTMLParser
@@ -31,12 +32,13 @@ ssl._create_default_https_context = lambda: ssl.create_default_context(cafile=ce
 
 NOM_SERVEUR = "Manille et Mathis"
 VERSION_MC = "1.12.2"
-VERSION_LAUNCHER = "1.0.33"
+VERSION_LAUNCHER = "1.0.34"
 URL_PACK_ZIP = "https://worldofdisneycraft.fr/packserveurs.zip"
 URL_UPDATE_JSON = "https://raw.githubusercontent.com/mathispeltier08-sketch/launcher-custom/main/update.json"
 URL_EVENEMENT_JSON = "https://raw.githubusercontent.com/mathispeltier08-sketch/launcher-custom/main/evenement.json"
 URL_INSCRIPTION = "https://manille.djmathis.fr/user/register"
 URL_AZURIOM_AUTH = "https://manille.djmathis.fr/api/auth/authenticate"
+URL_AZURIOM_LOGOUT = "https://manille.djmathis.fr/api/auth/logout"
 URL_AZURIOM_SKINS = "https://manille.djmathis.fr/api/skin-api/skins"
 URL_AZURIOM_SKIN_FACE = "https://manille.djmathis.fr/api/skin-api/avatars/face"
 URL_DISTANT_HORIZONS = "https://edge.forgecdn.net/files/9004/743/DistantHorizons-3.3.3-1.12.2-forge.jar"
@@ -136,6 +138,8 @@ class LauncherApp:
 
         self.config = self.charger_config()
         self.access_token = None
+        self.verrou_session = threading.Lock()
+        self.generation_session = 0
         self.fond_original = None
         self.fond_tk = None
         self.logo_tk = None
@@ -1200,10 +1204,64 @@ class LauncherApp:
         self.apres_decompte = self.root.after(1000, self.actualiser_decompte)
 
     def se_deconnecter(self):
+        jeton = getattr(self, "access_token", None)
+        erreurs = []
+        with self.verrou_session:
+            self.generation_session += 1
+            if not jeton:
+                try:
+                    with open(FICHIER_SESSION_AUTH, "r", encoding="utf-8") as session:
+                        donnees = json.load(session)
+                    if isinstance(donnees, dict):
+                        jeton = donnees.get("access_token")
+                except FileNotFoundError:
+                    pass
+                except (OSError, ValueError):
+                    erreurs.append("Impossible de lire la session pour révoquer le jeton distant.")
+            try:
+                os.remove(FICHIER_SESSION_AUTH)
+            except FileNotFoundError:
+                pass
+            except OSError:
+                erreurs.append("Impossible de supprimer le fichier de session local.")
         self.config["pseudo"] = ""
         self.access_token = None
-        self.sauvegarder_config()
+        try:
+            self.sauvegarder_config()
+        except OSError:
+            erreurs.append("Impossible d’enregistrer la déconnexion locale.")
         self.afficher_bienvenue()
+        if isinstance(jeton, str) and jeton:
+            threading.Thread(
+                target=self.revoquer_session_azuriom, args=(jeton,), daemon=True
+            ).start()
+        if erreurs:
+            messagebox.showwarning("Déconnexion", "\n".join(erreurs), parent=self.root)
+
+    def revoquer_session_azuriom(self, jeton):
+        try:
+            requete = urllib.request.Request(
+                URL_AZURIOM_LOGOUT,
+                data=b"",
+                headers={
+                    "Authorization": f"Bearer {jeton}",
+                    "Accept": "application/json",
+                    "User-Agent": "Manille-et-Mathis-Launcher",
+                },
+                method="POST",
+            )
+            contexte = ssl.create_default_context(cafile=certifi.where())
+            with urllib.request.urlopen(requete, context=contexte, timeout=15):
+                pass
+        except (OSError, ValueError, http.client.HTTPException):
+            self.root.after(
+                0, lambda: messagebox.showwarning(
+                    "Déconnexion",
+                    "Vous êtes déconnecté du launcher, mais la révocation "
+                    "de la session distante a échoué.",
+                    parent=self.root,
+                )
+            )
 
     def creer_ecran_chargement(self):
         self.chargement = tk.Frame(self.interface, bg="#111C24")
@@ -1406,9 +1464,11 @@ class LauncherApp:
         os.makedirs(DOSSIER_JEU, exist_ok=True)
         temp = os.path.join(DOSSIER_JEU, "pack_temp.zip")
         session_auth = None
-        if os.path.exists(FICHIER_SESSION_AUTH):
-            with open(FICHIER_SESSION_AUTH, "rb") as session:
-                session_auth = session.read()
+        with self.verrou_session:
+            generation_session = self.generation_session
+            if os.path.exists(FICHIER_SESSION_AUTH):
+                with open(FICHIER_SESSION_AUTH, "rb") as session:
+                    session_auth = session.read()
         req = urllib.request.Request(URL_PACK_ZIP, headers={"User-Agent": "Launcher"})
         ctx = ssl.create_default_context(cafile=certifi.where())
         with urllib.request.urlopen(req, context=ctx) as r, open(temp, "wb") as out:
@@ -1420,10 +1480,11 @@ class LauncherApp:
         with zipfile.ZipFile(temp) as archive:
             archive.extractall(DOSSIER_JEU)
         os.remove(temp)
-        if session_auth:
-            os.makedirs(os.path.dirname(FICHIER_SESSION_AUTH), exist_ok=True)
-            with open(FICHIER_SESSION_AUTH, "wb") as session:
-                session.write(session_auth)
+        with self.verrou_session:
+            if session_auth and generation_session == self.generation_session:
+                os.makedirs(os.path.dirname(FICHIER_SESSION_AUTH), exist_ok=True)
+                with open(FICHIER_SESSION_AUTH, "wb") as session:
+                    session.write(session_auth)
 
     def demarrer_lancement(self):
         pseudo=self.config.get("pseudo","").strip()
