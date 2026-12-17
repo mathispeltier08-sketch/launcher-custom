@@ -31,7 +31,7 @@ ssl._create_default_https_context = lambda: ssl.create_default_context(cafile=ce
 
 NOM_SERVEUR = "Manille et Mathis"
 VERSION_MC = "1.12.2"
-VERSION_LAUNCHER = "1.0.32"
+VERSION_LAUNCHER = "1.0.33"
 URL_PACK_ZIP = "https://worldofdisneycraft.fr/packserveurs.zip"
 URL_UPDATE_JSON = "https://raw.githubusercontent.com/mathispeltier08-sketch/launcher-custom/main/update.json"
 URL_EVENEMENT_JSON = "https://raw.githubusercontent.com/mathispeltier08-sketch/launcher-custom/main/evenement.json"
@@ -252,7 +252,7 @@ class LauncherApp:
             self.interface, bg="#17262D", highlightthickness=1,
             highlightbackground="#3E6056",
         )
-        panneau.place(relx=.5, rely=.5, anchor="center", width=460, height=520)
+        panneau.place(relx=.5, rely=.5, anchor="center", width=460, height=560)
         self.logo(panneau, (8, 4))
         tk.Label(
             panneau, text="Créer ton compte",
@@ -378,48 +378,57 @@ class LauncherApp:
             self.titre_etape_inscription.config(text="Ajouter un skin ?")
             tk.Label(
                 contenu,
-                text="Choisis un skin PNG pour ton compte, ou passe cette étape.",
+                text="Ajoute un skin PNG ou passe cette étape.",
                 font=("Segoe UI", 9), bg="#17262D", fg="#C4DAD0",
                 wraplength=310, justify="center",
-            ).pack(pady=(0, 10))
-            self.etiquette_skin_inscription = tk.Label(
-                contenu, text="Aucun fichier sélectionné",
-                font=("Segoe UI", 9), bg="#17262D", fg="#C4DAD0",
-            )
-            self.etiquette_skin_inscription.pack(pady=(0, 5))
+            ).pack(pady=(0, 6))
+            selection_skin = tk.Frame(contenu, bg="#17262D")
+            selection_skin.pack(fill="x", pady=(0, 8))
             self.apercu_skin_inscription = tk.Label(
-                contenu, text="",
+                selection_skin, text="",
                 bg="#17262D", fg="#C4DAD0",
             )
-            self.apercu_skin_inscription.pack(pady=(0, 8))
+            self.apercu_skin_inscription.pack(side="left", padx=(4, 10))
+            commandes_skin = tk.Frame(selection_skin, bg="#17262D")
+            commandes_skin.pack(side="left", fill="x", expand=True)
+            self.etiquette_skin_inscription = tk.Label(
+                commandes_skin, text="Aucun fichier sélectionné",
+                font=("Segoe UI", 9), bg="#17262D", fg="#C4DAD0",
+                wraplength=185,
+            )
+            self.etiquette_skin_inscription.pack(pady=(0, 4))
             BoutonArrondi(
-                contenu, "Choisir un skin PNG",
+                commandes_skin, "Choisir un skin PNG",
                 lambda: self.selectionner_skin_png(
                     "skin_inscription_path",
                     self.etiquette_skin_inscription,
                     self.apercu_skin_inscription,
                     "skin_inscription_apercu_tk",
                 ),
-                largeur=290, couleur="#26383B", survol="#35564C",
-            ).pack(pady=(0, 8))
+                largeur=190, hauteur=40, couleur="#26383B", survol="#35564C",
+            ).pack()
+            choix_inscription = tk.Frame(contenu, bg="#17262D")
+            choix_inscription.pack(pady=(0, 6))
             self.bouton_creer_compte = BoutonArrondi(
-                contenu, "Créer mon compte avec ce skin",
+                choix_inscription, "Créer avec ce skin",
                 lambda: self.soumettre_inscription(avec_skin=True),
-                largeur=300, couleur="#30745A", survol="#3F9271",
+                largeur=155, hauteur=40,
+                couleur="#30745A", survol="#3F9271",
             )
-            self.bouton_creer_compte.pack(pady=(0, 8))
+            self.bouton_creer_compte.pack(side="left", padx=(0, 6))
             self.bouton_creer_compte.configurer(
                 actif=bool(self.skin_inscription_path)
             )
             BoutonArrondi(
-                contenu, "Passer et créer mon compte",
+                choix_inscription, "Passer cette étape",
                 lambda: self.soumettre_inscription(avec_skin=False),
-                largeur=300, couleur="#26383B", survol="#35564C",
-            ).pack(pady=(0, 8))
+                largeur=155, hauteur=40,
+                couleur="#26383B", survol="#35564C",
+            ).pack(side="left")
             BoutonArrondi(
                 contenu, "← Retour à la confirmation",
                 lambda: self.afficher_etape_inscription(3),
-                largeur=290, couleur="#26383B", survol="#35564C",
+                largeur=290, hauteur=40, couleur="#26383B", survol="#35564C",
             ).pack()
 
         self.animer_etape_inscription(contenu)
