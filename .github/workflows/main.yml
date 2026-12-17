@@ -29,7 +29,7 @@ jobs:
           path: "dist/Manille-et-Mathis-Windows.exe"
 
   build-macos:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -41,8 +41,28 @@ jobs:
           pip3 install minecraft-launcher-lib pyinstaller pillow certifi
       - name: Compiler pour macOS
         run: |
-          python3 -m PyInstaller --onedir --windowed --icon=icone.ico --add-data "icone.ico:." --add-data "fond_survie_noel.png:." --add-data "logo.png:." --collect-all certifi --collect-all minecraft_launcher_lib --hidden-import PIL._imagingtk --hidden-import PIL._tkinter_finder --name "Manille et Mathis" launcher.py
-          cd dist && zip -r "Manille-et-Mathis-macOS.zip" "Manille et Mathis.app"
+          uname -m
+          test "$(uname -m)" = "x86_64"
+          python3 -m PyInstaller \
+            --noconfirm \
+            --clean \
+            --onedir \
+            --windowed \
+            --noupx \
+            --target-architecture x86_64 \
+            --add-data "fond_survie_noel.png:." \
+            --add-data "logo.png:." \
+            --collect-all certifi \
+            --collect-all minecraft_launcher_lib \
+            --hidden-import PIL._imagingtk \
+            --hidden-import PIL._tkinter_finder \
+            --name "Manille et Mathis" \
+            launcher.py
+          file "dist/Manille et Mathis.app/Contents/MacOS/Manille et Mathis"
+          file "dist/Manille et Mathis.app/Contents/MacOS/Manille et Mathis" | grep -q "x86_64"
+          ditto -c -k --sequesterRsrc --keepParent \
+            "dist/Manille et Mathis.app" \
+            "dist/Manille-et-Mathis-macOS.zip"
       - uses: actions/upload-artifact@v4
         with:
           name: Launcher-macOS
