@@ -1,6 +1,7 @@
 import os
 import sys
 import json
+import re
 import ssl
 import shutil
 import zipfile
@@ -14,6 +15,8 @@ import threading
 import tempfile
 import hashlib
 from datetime import datetime, timezone
+from html.parser import HTMLParser
+from http.cookiejar import CookieJar
 import tkinter as tk
 from tkinter import messagebox, simpledialog
 
@@ -27,7 +30,7 @@ ssl._create_default_https_context = lambda: ssl.create_default_context(cafile=ce
 
 NOM_SERVEUR = "Manille et Mathis"
 VERSION_MC = "1.12.2"
-VERSION_LAUNCHER = "1.0.26"
+VERSION_LAUNCHER = "1.0.27"
 URL_PACK_ZIP = "https://worldofdisneycraft.fr/packserveurs.zip"
 URL_UPDATE_JSON = "https://raw.githubusercontent.com/mathispeltier08-sketch/launcher-custom/main/update.json"
 URL_EVENEMENT_JSON = "https://raw.githubusercontent.com/mathispeltier08-sketch/launcher-custom/main/evenement.json"
@@ -36,6 +39,22 @@ URL_AZURIOM_AUTH = "https://manille.djmathis.fr/api/auth/authenticate"
 URL_DISTANT_HORIZONS = "https://edge.forgecdn.net/files/9004/743/DistantHorizons-3.3.3-1.12.2-forge.jar"
 NOM_DISTANT_HORIZONS = "DistantHorizons-3.3.3-1.12.2-forge.jar"
 DOSSIER_NOM = ".manille-et-mathis"
+
+
+class PageInscriptionAzuriom(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.token = None
+        self.action = URL_INSCRIPTION
+
+    def handle_starttag(self, tag, attrs):
+        attributs = dict(attrs)
+        if tag == "form" and attributs.get("method", "").upper() == "POST":
+            self.action = urllib.parse.urljoin(
+                URL_INSCRIPTION, attributs.get("action") or URL_INSCRIPTION
+            )
+        elif tag == "input" and attributs.get("name") == "_token":
+            self.token = attributs.get("value")
 
 
 def chemin_ressource(nom):
@@ -123,6 +142,7 @@ class LauncherApp:
         self.page_active = "jouer"
         self.cible_evenement = None
         self.apres_decompte = None
+        self.inscription_en_cours = False
 
         self.canvas = tk.Canvas(root, bg="#0C151D", highlightthickness=0)
         self.canvas.pack(fill="both", expand=True)
@@ -186,6 +206,7 @@ class LauncherApp:
             tk.Label(parent, image=self.logo_tk, bg=parent.cget("bg"), bd=0).pack(pady=pady)
 
     def afficher_bienvenue(self):
+        self.inscription_en_cours = False
         self.vider_interface()
         panneau = tk.Frame(self.interface, bg="#17262D", highlightthickness=1,
                            highlightbackground="#3E6056")
@@ -212,8 +233,192 @@ class LauncherApp:
         self.entree_mot_de_passe.bind("<Return>", lambda e: self.se_connecter())
         BoutonArrondi(panneau, "●  Se connecter", self.se_connecter, largeur=290,
                       couleur="#30745A", survol="#3F9271").pack(pady=(0, 10))
-        BoutonArrondi(panneau, "＋  Inscription", lambda: webbrowser.open(URL_INSCRIPTION),
+        BoutonArrondi(panneau, "＋  Inscription", self.afficher_inscription,
                       largeur=290, couleur="#26383B", survol="#35564C").pack()
+
+    def afficher_inscription(self):
+        self.vider_interface()
+        panneau = tk.Frame(
+            self.interface, bg="#17262D", highlightthickness=1,
+            highlightbackground="#3E6056",
+        )
+        panneau.place(relx=.5, rely=.5, anchor="center", width=460, height=520)
+        self.logo(panneau, (8, 4))
+        tk.Label(
+            panneau, text="Créer un compte",
+            font=("Segoe UI", 20, "bold"), bg="#17262D", fg="#FFFFFF",
+        ).pack(pady=(0, 12))
+
+        tk.Label(
+            panneau, text="PSEUDO (3 À 16 LETTRES, CHIFFRES OU _)",
+            font=("Segoe UI", 9, "bold"), bg="#17262D", fg="#FFFFFF",
+        ).pack(anchor="w", padx=58, pady=(0, 5))
+        self.entree_inscription_pseudo = tk.Entry(
+            panneau, font=("Segoe UI", 12), bg="#26373B", fg="#FFFFFF",
+            insertbackground="#FFFFFF", relief="flat",
+            highlightthickness=1, highlightbackground="#46625B",
+            highlightcolor="#A6C98C",
+        )
+        self.entree_inscription_pseudo.pack(
+            ipady=8, ipadx=10, padx=54, fill="x", pady=(0, 4)
+        )
+        tk.Label(
+            panneau, text="Adresse créée automatiquement : pseudo@djmathis.fr",
+            font=("Segoe UI", 8), bg="#17262D", fg="#C4DAD0",
+        ).pack(anchor="w", padx=58, pady=(0, 10))
+
+        tk.Label(
+            panneau, text="MOT DE PASSE",
+            font=("Segoe UI", 9, "bold"), bg="#17262D", fg="#FFFFFF",
+        ).pack(anchor="w", padx=58, pady=(0, 5))
+        self.entree_inscription_mot_de_passe = tk.Entry(
+            panneau, font=("Segoe UI", 12), show="•", bg="#26373B",
+            fg="#FFFFFF", insertbackground="#FFFFFF", relief="flat",
+            highlightthickness=1, highlightbackground="#46625B",
+            highlightcolor="#A6C98C",
+        )
+        self.entree_inscription_mot_de_passe.pack(
+            ipady=8, ipadx=10, padx=54, fill="x", pady=(0, 12)
+        )
+
+        tk.Label(
+            panneau, text="CONFIRMATION DU MOT DE PASSE",
+            font=("Segoe UI", 9, "bold"), bg="#17262D", fg="#FFFFFF",
+        ).pack(anchor="w", padx=58, pady=(0, 5))
+        self.entree_confirmation_mot_de_passe = tk.Entry(
+            panneau, font=("Segoe UI", 12), show="•", bg="#26373B",
+            fg="#FFFFFF", insertbackground="#FFFFFF", relief="flat",
+            highlightthickness=1, highlightbackground="#46625B",
+            highlightcolor="#A6C98C",
+        )
+        self.entree_confirmation_mot_de_passe.pack(
+            ipady=8, ipadx=10, padx=54, fill="x", pady=(0, 16)
+        )
+        self.entree_confirmation_mot_de_passe.bind(
+            "<Return>", lambda e: self.soumettre_inscription()
+        )
+        self.bouton_creer_compte = BoutonArrondi(
+            panneau, "Créer mon compte", self.soumettre_inscription,
+            largeur=290, couleur="#30745A", survol="#3F9271",
+        )
+        self.bouton_creer_compte.pack(pady=(0, 8))
+        BoutonArrondi(
+            panneau, "← Retour à la connexion", self.afficher_bienvenue,
+            largeur=290, couleur="#26383B", survol="#35564C",
+        ).pack()
+
+    def soumettre_inscription(self):
+        if self.inscription_en_cours:
+            return
+        pseudo = self.entree_inscription_pseudo.get().strip()
+        mot_de_passe = self.entree_inscription_mot_de_passe.get()
+        confirmation = self.entree_confirmation_mot_de_passe.get()
+        if not re.fullmatch(r"[A-Za-z0-9_]{3,16}", pseudo):
+            messagebox.showwarning(
+                "Inscription",
+                "Le pseudo doit contenir 3 à 16 lettres sans accent, chiffres ou tirets bas.",
+                parent=self.root,
+            )
+            return
+        if not mot_de_passe:
+            messagebox.showwarning(
+                "Inscription", "Entre un mot de passe.", parent=self.root
+            )
+            return
+        if mot_de_passe != confirmation:
+            messagebox.showwarning(
+                "Inscription", "Les mots de passe ne correspondent pas.",
+                parent=self.root,
+            )
+            return
+
+        self.inscription_en_cours = True
+        self.bouton_creer_compte.configurer("Création du compte…", actif=False)
+        threading.Thread(
+            target=self.creer_compte_et_connecter,
+            args=(pseudo, mot_de_passe),
+            daemon=True,
+        ).start()
+
+    @staticmethod
+    def email_inscription(pseudo):
+        return f"{pseudo}@djmathis.fr"
+
+    @staticmethod
+    def creer_compte_azuriom(pseudo, mot_de_passe):
+        cookies = CookieJar()
+        client = urllib.request.build_opener(
+            urllib.request.HTTPCookieProcessor(cookies)
+        )
+        entetes = {
+            "Accept": "text/html,application/xhtml+xml",
+            "User-Agent": "Manille-et-Mathis-Launcher",
+        }
+        requete_page = urllib.request.Request(URL_INSCRIPTION, headers=entetes)
+        with client.open(requete_page, timeout=20) as reponse:
+            page = reponse.read().decode(
+                reponse.headers.get_content_charset() or "utf-8", errors="replace"
+            )
+        formulaire = PageInscriptionAzuriom()
+        formulaire.feed(page)
+        if not formulaire.token:
+            raise RuntimeError(
+                "La page d’inscription Azuriom n’a pas fourni de jeton CSRF."
+            )
+
+        donnees = urllib.parse.urlencode({
+            "_token": formulaire.token,
+            "name": pseudo,
+            "email": LauncherApp.email_inscription(pseudo),
+            "password": mot_de_passe,
+            "password_confirmation": mot_de_passe,
+        }).encode("utf-8")
+        requete = urllib.request.Request(
+            formulaire.action,
+            data=donnees,
+            headers={
+                **entetes,
+                "Content-Type": "application/x-www-form-urlencoded",
+                "Referer": URL_INSCRIPTION,
+            },
+            method="POST",
+        )
+        # Azuriom must derive the client IP from the HTTPS connection or its
+        # trusted proxy headers, not from a spoofable header supplied by the launcher.
+        try:
+            with client.open(requete, timeout=20) as reponse:
+                url_finale = reponse.geturl()
+        except urllib.error.HTTPError as erreur:
+            if erreur.code not in (301, 302, 303, 307, 308):
+                raise RuntimeError(
+                    f"Azuriom a refusé l’inscription (HTTP {erreur.code})."
+                ) from erreur
+            url_finale = erreur.headers.get("Location", formulaire.action)
+        if (urllib.parse.urlparse(url_finale).path.rstrip("/")
+                == urllib.parse.urlparse(URL_INSCRIPTION).path.rstrip("/")):
+            raise RuntimeError(
+                "Azuriom a refusé l’inscription. Vérifie que le pseudo est "
+                "disponible et que le mot de passe respecte les critères du site."
+            )
+        return LauncherApp.email_inscription(pseudo)
+
+    def creer_compte_et_connecter(self, pseudo, mot_de_passe):
+        try:
+            email = self.creer_compte_azuriom(pseudo, mot_de_passe)
+        except Exception as erreur:
+            detail = str(erreur)
+            self.root.after(
+                0, lambda: self.echec_inscription(detail)
+            )
+            return
+        self.authentifier_azuriom(email, mot_de_passe, inscription=True)
+
+    def echec_inscription(self, detail):
+        self.inscription_en_cours = False
+        if (hasattr(self, "bouton_creer_compte")
+                and self.bouton_creer_compte.winfo_exists()):
+            self.bouton_creer_compte.configurer("Réessayer", actif=True)
+        messagebox.showerror("Inscription impossible", detail, parent=self.root)
 
     def se_connecter(self):
         identifiant = self.entree_pseudo.get().strip()
@@ -227,7 +432,9 @@ class LauncherApp:
             daemon=True,
         ).start()
 
-    def authentifier_azuriom(self, identifiant, mot_de_passe, code_2fa=None):
+    def authentifier_azuriom(
+        self, identifiant, mot_de_passe, code_2fa=None, inscription=False
+    ):
         try:
             donnees = {"email": identifiant, "password": mot_de_passe}
             if code_2fa:
@@ -280,7 +487,29 @@ class LauncherApp:
             self.root.after(0, self.afficher_interface_connectee)
         except Exception as erreur:
             detail = str(erreur)
-            self.root.after(0, lambda: messagebox.showerror("Connexion impossible", detail))
+            if inscription:
+                detail = (
+                    "Le compte a été créé, mais la connexion automatique a échoué. "
+                    f"Essaie de te connecter avec {identifiant}.\n\n{detail}"
+                )
+                self.root.after(
+                    0, lambda: self.echec_authentification_inscription(detail)
+                )
+                return
+            self.root.after(
+                0, lambda: messagebox.showerror(
+                    "Connexion impossible", detail, parent=self.root
+                )
+            )
+
+    def echec_authentification_inscription(self, detail):
+        self.inscription_en_cours = False
+        if (hasattr(self, "bouton_creer_compte")
+                and self.bouton_creer_compte.winfo_exists()):
+            self.bouton_creer_compte.configurer("Compte créé", actif=False)
+        messagebox.showerror(
+            "Connexion impossible", detail, parent=self.root
+        )
 
     def demander_code_2fa(self, identifiant, mot_de_passe):
         code = simpledialog.askstring(
@@ -296,6 +525,7 @@ class LauncherApp:
             ).start()
 
     def afficher_interface_connectee(self):
+        self.inscription_en_cours = False
         self.vider_interface()
         self.interface.configure(bg="#111C24")
         self.bg_interface_label = tk.Label(self.interface, image=self.fond_tk, bg="#111C24", bd=0)
