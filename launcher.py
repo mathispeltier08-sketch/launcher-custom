@@ -32,9 +32,10 @@ ssl._create_default_https_context = lambda: ssl.create_default_context(cafile=ce
 
 NOM_SERVEUR = "Manille et Mathis"
 VERSION_MC = "1.12.2"
-VERSION_LAUNCHER = "1.0.35"
+VERSION_LAUNCHER = "1.0.36"
 URL_PACK_ZIP = "https://worldofdisneycraft.fr/packserveurs.zip"
 URL_UPDATE_JSON = "https://api.github.com/repos/mathispeltier08-sketch/launcher-custom/contents/update.json"
+URL_UPDATE_JSON_SECOURS = "https://raw.githubusercontent.com/mathispeltier08-sketch/launcher-custom/main/update.json"
 URL_EVENEMENT_JSON = "https://raw.githubusercontent.com/mathispeltier08-sketch/launcher-custom/main/evenement.json"
 URL_INSCRIPTION = "https://manille.djmathis.fr/user/register"
 URL_AZURIOM_AUTH = "https://manille.djmathis.fr/api/auth/authenticate"
@@ -1325,7 +1326,23 @@ class LauncherApp:
                 },
             )
             ctx = ssl.create_default_context(cafile=certifi.where())
-            with urllib.request.urlopen(req, context=ctx, timeout=15) as reponse:
+            try:
+                reponse = urllib.request.urlopen(req, context=ctx, timeout=15)
+            except urllib.error.HTTPError as erreur:
+                if erreur.code not in (403, 429):
+                    raise
+                erreur.close()
+                self.maj_ecran_update("Vérification alternative des mises à jour…", 10)
+                req = urllib.request.Request(
+                    URL_UPDATE_JSON_SECOURS,
+                    headers={
+                        "User-Agent": "Manille-et-Mathis-Launcher",
+                        "Cache-Control": "no-cache",
+                        "Pragma": "no-cache",
+                    },
+                )
+                reponse = urllib.request.urlopen(req, context=ctx, timeout=15)
+            with reponse:
                 donnees = json.loads(reponse.read().decode("utf-8"))
             version_distante = donnees["version"]
             if self.comparer_versions(VERSION_LAUNCHER, version_distante) < 0:
