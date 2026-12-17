@@ -30,7 +30,7 @@ ssl._create_default_https_context = lambda: ssl.create_default_context(cafile=ce
 
 NOM_SERVEUR = "Manille et Mathis"
 VERSION_MC = "1.12.2"
-VERSION_LAUNCHER = "1.0.28"
+VERSION_LAUNCHER = "1.0.29"
 URL_PACK_ZIP = "https://worldofdisneycraft.fr/packserveurs.zip"
 URL_UPDATE_JSON = "https://raw.githubusercontent.com/mathispeltier08-sketch/launcher-custom/main/update.json"
 URL_EVENEMENT_JSON = "https://raw.githubusercontent.com/mathispeltier08-sketch/launcher-custom/main/evenement.json"
@@ -316,10 +316,6 @@ class LauncherApp:
             self.entree_inscription_pseudo = self.afficher_champ_inscription(
                 contenu, "Pseudo (3 à 16 lettres, chiffres ou _)",
             )
-            tk.Label(
-                contenu, text="Ton adresse sera créée automatiquement.",
-                font=("Segoe UI", 8), bg="#17262D", fg="#C4DAD0",
-            ).pack(anchor="w", pady=(0, 8))
             bouton = BoutonArrondi(
                 contenu, "Continuer", self.valider_pseudo_inscription,
                 largeur=290, couleur="#30745A", survol="#3F9271",
@@ -333,11 +329,6 @@ class LauncherApp:
             self.titre_etape_inscription.config(
                 text=f"Bienvenue, {self.pseudo_inscription} !"
             )
-            tk.Label(
-                contenu,
-                text=f"Adresse : {self.email_inscription(self.pseudo_inscription)}",
-                font=("Segoe UI", 8), bg="#17262D", fg="#C4DAD0",
-            ).pack(anchor="w", pady=(0, 8))
             self.entree_inscription_mot_de_passe = self.afficher_champ_inscription(
                 contenu, "Choisis ton mot de passe", "•",
             )
