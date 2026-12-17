@@ -32,9 +32,9 @@ ssl._create_default_https_context = lambda: ssl.create_default_context(cafile=ce
 
 NOM_SERVEUR = "Manille et Mathis"
 VERSION_MC = "1.12.2"
-VERSION_LAUNCHER = "1.0.34"
+VERSION_LAUNCHER = "1.0.35"
 URL_PACK_ZIP = "https://worldofdisneycraft.fr/packserveurs.zip"
-URL_UPDATE_JSON = "https://raw.githubusercontent.com/mathispeltier08-sketch/launcher-custom/main/update.json"
+URL_UPDATE_JSON = "https://api.github.com/repos/mathispeltier08-sketch/launcher-custom/contents/update.json"
 URL_EVENEMENT_JSON = "https://raw.githubusercontent.com/mathispeltier08-sketch/launcher-custom/main/evenement.json"
 URL_INSCRIPTION = "https://manille.djmathis.fr/user/register"
 URL_AZURIOM_AUTH = "https://manille.djmathis.fr/api/auth/authenticate"
@@ -1311,7 +1311,19 @@ class LauncherApp:
     def verifier_mise_a_jour(self):
         try:
             self.maj_ecran_update("Vérification des mises à jour…", 10)
-            req = urllib.request.Request(URL_UPDATE_JSON, headers={"User-Agent": "Launcher"})
+            parametres = urllib.parse.urlencode({
+                "ref": "main",
+                "check": uuid.uuid4().hex,
+            })
+            req = urllib.request.Request(
+                f"{URL_UPDATE_JSON}?{parametres}",
+                headers={
+                    "User-Agent": "Manille-et-Mathis-Launcher",
+                    "Accept": "application/vnd.github.raw+json",
+                    "Cache-Control": "no-cache, no-store",
+                    "Pragma": "no-cache",
+                },
+            )
             ctx = ssl.create_default_context(cafile=certifi.where())
             with urllib.request.urlopen(req, context=ctx, timeout=15) as reponse:
                 donnees = json.loads(reponse.read().decode("utf-8"))
