@@ -1,17 +1,17 @@
 {
-  "version": "1.0.31",
+  "version": "1.0.32",
   "downloads": {
     "windows": {
       "url": "https://github.com/mathispeltier08-sketch/launcher-custom/releases/download/auto-build/Manille-et-Mathis-Launcher-Setup.exe",
-      "sha256": "sha256:57a11eeac8cf71f43fc1531a9a108a6c28cfdb9ec9b6176d779f746d9ad68f62"
+      "sha256": "sha256:5eeee624379d550749a45a902d607907b9de55df274b65bd0f7c5a146d444772"
     },
     "linux": {
       "url": "https://github.com/mathispeltier08-sketch/launcher-custom/releases/download/auto-build/Manille-et-Mathis-Launcher-Linux-x86_64.AppImage",
-      "sha256": "sha256:c3d7a22cbe916321d166c9011c2a9c0fc583be2ce3bf1671f0865451e4911b46"
+      "sha256": "sha256:1534778d3063255c3fbd50a553b62ccc8670cdf2533786bb26efae8610a04ea8"
     },
     "macos_intel": {
       "url": "https://github.com/mathispeltier08-sketch/launcher-custom/releases/download/auto-build/Manille-et-Mathis-Launcher-macOS-Intel.zip",
-      "sha256": "sha256:8743f24d349a41320ddd8ca384a62fda0c8bb9499becbcb71f235ee9c493365e"
+      "sha256": "sha256:c4b16e1195c0b6ff64ab49770865d55ce1c41fb98e77aab6eb06d7889472317b"
     }
   }
 }
