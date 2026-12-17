@@ -30,7 +30,7 @@ ssl._create_default_https_context = lambda: ssl.create_default_context(cafile=ce
 
 NOM_SERVEUR = "Manille et Mathis"
 VERSION_MC = "1.12.2"
-VERSION_LAUNCHER = "1.0.30"
+VERSION_LAUNCHER = "1.0.31"
 URL_PACK_ZIP = "https://worldofdisneycraft.fr/packserveurs.zip"
 URL_UPDATE_JSON = "https://raw.githubusercontent.com/mathispeltier08-sketch/launcher-custom/main/update.json"
 URL_EVENEMENT_JSON = "https://raw.githubusercontent.com/mathispeltier08-sketch/launcher-custom/main/evenement.json"
@@ -641,10 +641,11 @@ class LauncherApp:
         pseudo = self.config.get("pseudo", "")
         self.profil_frame = tk.Frame(self.sidebar, bg="#17262D")
         self.profil_frame.pack(pady=(0, 18))
-        self.avatar_label = tk.Label(self.profil_frame, bg="#17262D", bd=0,
-                                     width=52, height=52, compound="center")
-        self.avatar_label.pack(side="left", padx=(0, 10))
-        self.avatar_label.pack_propagate(False)
+        cadre_avatar = tk.Frame(self.profil_frame, bg="#17262D", width=52, height=52)
+        cadre_avatar.pack(side="left", padx=(0, 10))
+        cadre_avatar.pack_propagate(False)
+        self.avatar_label = tk.Label(cadre_avatar, bg="#17262D", bd=0, compound="center")
+        self.avatar_label.pack(fill="both", expand=True)
         tk.Label(self.profil_frame, text=pseudo, font=("Segoe UI", 13, "bold"),
                  bg="#17262D", fg="#FFFFFF").pack(side="left")
         threading.Thread(target=self.charger_tete_skin, args=(pseudo,), daemon=True).start()
