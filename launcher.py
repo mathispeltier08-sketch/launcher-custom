@@ -14,11 +14,12 @@ import subprocess
 import threading
 import tempfile
 import hashlib
+import uuid
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 from http.cookiejar import CookieJar
 import tkinter as tk
-from tkinter import messagebox, simpledialog
+from tkinter import filedialog, messagebox, simpledialog
 
 import certifi
 import minecraft_launcher_lib
@@ -30,12 +31,14 @@ ssl._create_default_https_context = lambda: ssl.create_default_context(cafile=ce
 
 NOM_SERVEUR = "Manille et Mathis"
 VERSION_MC = "1.12.2"
-VERSION_LAUNCHER = "1.0.31"
+VERSION_LAUNCHER = "1.0.32"
 URL_PACK_ZIP = "https://worldofdisneycraft.fr/packserveurs.zip"
 URL_UPDATE_JSON = "https://raw.githubusercontent.com/mathispeltier08-sketch/launcher-custom/main/update.json"
 URL_EVENEMENT_JSON = "https://raw.githubusercontent.com/mathispeltier08-sketch/launcher-custom/main/evenement.json"
 URL_INSCRIPTION = "https://manille.djmathis.fr/user/register"
 URL_AZURIOM_AUTH = "https://manille.djmathis.fr/api/auth/authenticate"
+URL_AZURIOM_SKINS = "https://manille.djmathis.fr/api/skin-api/skins"
+URL_AZURIOM_SKIN_FACE = "https://manille.djmathis.fr/api/skin-api/avatars/face"
 URL_DISTANT_HORIZONS = "https://edge.forgecdn.net/files/9004/743/DistantHorizons-3.3.3-1.12.2-forge.jar"
 NOM_DISTANT_HORIZONS = "DistantHorizons-3.3.3-1.12.2-forge.jar"
 DOSSIER_NOM = ".manille-et-mathis"
@@ -132,10 +135,12 @@ class LauncherApp:
             except Exception: pass
 
         self.config = self.charger_config()
+        self.access_token = None
         self.fond_original = None
         self.fond_tk = None
         self.logo_tk = None
         self.avatar_tk = None
+        self.skin_actuel_tk = None
         self.bg_interface_label = None
         self.zone_background = None
         self.contenu_background = None
@@ -280,6 +285,7 @@ class LauncherApp:
         ).pack()
         self.pseudo_inscription = ""
         self.mot_de_passe_inscription = ""
+        self.skin_inscription_path = None
         self.afficher_etape_inscription(1)
 
     def afficher_champ_inscription(self, parent, etiquette, masque=None):
@@ -302,9 +308,9 @@ class LauncherApp:
             except Exception: pass
             self.apres_animation_inscription = None
         self.inscription_etape = etape
-        self.etiquette_etape_inscription.config(text=f"Étape {etape} sur 3")
+        self.etiquette_etape_inscription.config(text=f"Étape {etape} sur 4")
         self.barre_etape_inscription.coords(
-            self.barre_etape_inscription_id, 0, 0, etape * 100, 5
+            self.barre_etape_inscription_id, 0, 0, etape * 75, 5
         )
         for widget in self.zone_etape_inscription.winfo_children():
             widget.destroy()
@@ -346,7 +352,7 @@ class LauncherApp:
                 "<Return>", lambda e: self.valider_mot_de_passe_inscription()
             )
             self.entree_inscription_mot_de_passe.focus_set()
-        else:
+        elif etape == 3:
             self.titre_etape_inscription.config(
                 text="Confirme ton mot de passe"
             )
@@ -355,21 +361,66 @@ class LauncherApp:
                     contenu, "Retape ton mot de passe", "•",
                 )
             )
-            self.bouton_creer_compte = BoutonArrondi(
-                contenu, "Valider et créer mon compte",
-                self.soumettre_inscription,
-                largeur=300, couleur="#30745A", survol="#3F9271",
-            )
-            self.bouton_creer_compte.pack(pady=(0, 8))
+            BoutonArrondi(
+                contenu, "Continuer", self.valider_confirmation_inscription,
+                largeur=290, couleur="#30745A", survol="#3F9271",
+            ).pack(pady=(0, 8))
             BoutonArrondi(
                 contenu, "← Retour au mot de passe",
                 lambda: self.afficher_etape_inscription(2),
                 largeur=290, couleur="#26383B", survol="#35564C",
             ).pack()
             self.entree_confirmation_mot_de_passe.bind(
-                "<Return>", lambda e: self.soumettre_inscription()
+                "<Return>", lambda e: self.valider_confirmation_inscription()
             )
             self.entree_confirmation_mot_de_passe.focus_set()
+        else:
+            self.titre_etape_inscription.config(text="Ajouter un skin ?")
+            tk.Label(
+                contenu,
+                text="Choisis un skin PNG pour ton compte, ou passe cette étape.",
+                font=("Segoe UI", 9), bg="#17262D", fg="#C4DAD0",
+                wraplength=310, justify="center",
+            ).pack(pady=(0, 10))
+            self.etiquette_skin_inscription = tk.Label(
+                contenu, text="Aucun fichier sélectionné",
+                font=("Segoe UI", 9), bg="#17262D", fg="#C4DAD0",
+            )
+            self.etiquette_skin_inscription.pack(pady=(0, 5))
+            self.apercu_skin_inscription = tk.Label(
+                contenu, text="",
+                bg="#17262D", fg="#C4DAD0",
+            )
+            self.apercu_skin_inscription.pack(pady=(0, 8))
+            BoutonArrondi(
+                contenu, "Choisir un skin PNG",
+                lambda: self.selectionner_skin_png(
+                    "skin_inscription_path",
+                    self.etiquette_skin_inscription,
+                    self.apercu_skin_inscription,
+                    "skin_inscription_apercu_tk",
+                ),
+                largeur=290, couleur="#26383B", survol="#35564C",
+            ).pack(pady=(0, 8))
+            self.bouton_creer_compte = BoutonArrondi(
+                contenu, "Créer mon compte avec ce skin",
+                lambda: self.soumettre_inscription(avec_skin=True),
+                largeur=300, couleur="#30745A", survol="#3F9271",
+            )
+            self.bouton_creer_compte.pack(pady=(0, 8))
+            self.bouton_creer_compte.configurer(
+                actif=bool(self.skin_inscription_path)
+            )
+            BoutonArrondi(
+                contenu, "Passer et créer mon compte",
+                lambda: self.soumettre_inscription(avec_skin=False),
+                largeur=300, couleur="#26383B", survol="#35564C",
+            ).pack(pady=(0, 8))
+            BoutonArrondi(
+                contenu, "← Retour à la confirmation",
+                lambda: self.afficher_etape_inscription(3),
+                largeur=290, couleur="#26383B", survol="#35564C",
+            ).pack()
 
         self.animer_etape_inscription(contenu)
 
@@ -409,12 +460,20 @@ class LauncherApp:
         self.mot_de_passe_inscription = mot_de_passe
         self.afficher_etape_inscription(3)
 
-    def soumettre_inscription(self):
+    def valider_confirmation_inscription(self):
+        if self.entree_confirmation_mot_de_passe.get() != self.mot_de_passe_inscription:
+            messagebox.showwarning(
+                "Inscription", "Les mots de passe ne correspondent pas.",
+                parent=self.root,
+            )
+            return
+        self.afficher_etape_inscription(4)
+
+    def soumettre_inscription(self, avec_skin=True):
         if self.inscription_en_cours:
             return
         pseudo = self.pseudo_inscription
         mot_de_passe = self.mot_de_passe_inscription
-        confirmation = self.entree_confirmation_mot_de_passe.get()
         if not re.fullmatch(r"[A-Za-z0-9_]{3,16}", pseudo):
             messagebox.showwarning(
                 "Inscription",
@@ -427,9 +486,10 @@ class LauncherApp:
                 "Inscription", "Entre un mot de passe.", parent=self.root
             )
             return
-        if mot_de_passe != confirmation:
+        skin_path = self.skin_inscription_path if avec_skin else None
+        if avec_skin and not skin_path:
             messagebox.showwarning(
-                "Inscription", "Les mots de passe ne correspondent pas.",
+                "Inscription", "Choisis un skin PNG ou passe cette étape.",
                 parent=self.root,
             )
             return
@@ -438,7 +498,7 @@ class LauncherApp:
         self.bouton_creer_compte.configurer("Création du compte…", actif=False)
         threading.Thread(
             target=self.creer_compte_et_connecter,
-            args=(pseudo, mot_de_passe),
+            args=(pseudo, mot_de_passe, skin_path),
             daemon=True,
         ).start()
 
@@ -504,7 +564,7 @@ class LauncherApp:
             )
         return LauncherApp.email_inscription(pseudo)
 
-    def creer_compte_et_connecter(self, pseudo, mot_de_passe):
+    def creer_compte_et_connecter(self, pseudo, mot_de_passe, skin_path=None):
         try:
             email = self.creer_compte_azuriom(pseudo, mot_de_passe)
         except Exception as erreur:
@@ -513,7 +573,10 @@ class LauncherApp:
                 0, lambda: self.echec_inscription(detail)
             )
             return
-        self.authentifier_azuriom(email, mot_de_passe, inscription=True)
+        self.authentifier_azuriom(
+            email, mot_de_passe, inscription=True, skin_path=skin_path,
+            pseudo_inscription=pseudo,
+        )
 
     def echec_inscription(self, detail):
         self.inscription_en_cours = False
@@ -535,7 +598,8 @@ class LauncherApp:
         ).start()
 
     def authentifier_azuriom(
-        self, identifiant, mot_de_passe, code_2fa=None, inscription=False
+        self, identifiant, mot_de_passe, code_2fa=None, inscription=False,
+        skin_path=None, pseudo_inscription=None,
     ):
         try:
             donnees = {"email": identifiant, "password": mot_de_passe}
@@ -573,6 +637,7 @@ class LauncherApp:
             if not pseudo or resultat.get("status") == "error":
                 message = resultat.get("message", "Pseudo ou mot de passe incorrect.")
                 raise RuntimeError(message)
+            self.access_token = resultat.get("access_token")
 
             # Le mot de passe n'est jamais enregistré. La réponse AzAuth est déposée
             # temporairement pour le mod client, qui la charge puis supprime le fichier.
@@ -584,15 +649,34 @@ class LauncherApp:
             except OSError:
                 pass
 
+            erreur_skin = None
+            if inscription and skin_path:
+                try:
+                    self.televerser_skin_azuriom(
+                        skin_path, resultat.get("access_token")
+                    )
+                except Exception as erreur:
+                    erreur_skin = (
+                        "Le compte a été créé, mais le skin n’a pas pu être envoyé. "
+                        f"Tu pourras réessayer depuis le menu Skin.\n\n{erreur}"
+                    )
+
             self.config["pseudo"] = pseudo
             self.sauvegarder_config()
-            self.root.after(0, self.afficher_interface_connectee)
+            def afficher_resultat_connexion():
+                self.afficher_interface_connectee()
+                if erreur_skin:
+                    messagebox.showwarning(
+                        "Skin non envoyé", erreur_skin, parent=self.root
+                    )
+            self.root.after(0, afficher_resultat_connexion)
         except Exception as erreur:
             detail = str(erreur)
             if inscription:
+                pseudo = pseudo_inscription or identifiant
                 detail = (
                     "Le compte a été créé, mais la connexion automatique a échoué. "
-                    f"Essaie de te connecter avec {identifiant}.\n\n{detail}"
+                    f"Essaie de te connecter avec le pseudo {pseudo}.\n\n{detail}"
                 )
                 self.root.after(
                     0, lambda: self.echec_authentification_inscription(detail)
@@ -654,6 +738,8 @@ class LauncherApp:
                       couleur="#26383B", survol="#35564C").pack(pady=5)
         BoutonArrondi(self.sidebar, "⚙  Paramètres", lambda: self.changer_page("parametres"),
                       couleur="#26383B", survol="#35564C").pack(pady=5)
+        BoutonArrondi(self.sidebar, "🎨  Skin", lambda: self.changer_page("skin"),
+                      couleur="#26383B", survol="#35564C").pack(pady=5)
         BoutonArrondi(self.sidebar, "↪  Se déconnecter", self.se_deconnecter,
                       couleur="#26383B", survol="#873F3D").pack(side="bottom", pady=24)
 
@@ -689,27 +775,266 @@ class LauncherApp:
             self.afficher_page_jouer()
         elif page == "parametres":
             self.afficher_page_parametres()
+        elif page == "skin":
+            self.afficher_page_skin()
 
     def charger_tete_skin(self, pseudo):
         try:
-            nom = urllib.parse.quote(pseudo)
-            url = f"https://api.mcskin.me/head/{nom}?size=96"
-            req = urllib.request.Request(url, headers={"User-Agent": "Manille-et-Mathis-Launcher"})
-            with urllib.request.urlopen(req, timeout=10) as reponse:
+            nom = urllib.parse.quote(pseudo, safe="")
+            url = f"{URL_AZURIOM_SKIN_FACE}/{nom}.png"
+            req = urllib.request.Request(
+                url, headers={"Accept": "image/png", "User-Agent": "Manille-et-Mathis-Launcher"}
+            )
+            contexte = ssl.create_default_context(cafile=certifi.where())
+            with urllib.request.urlopen(req, context=contexte, timeout=15) as reponse:
                 image = Image.open(io.BytesIO(reponse.read())).convert("RGBA")
-            # Uniformise toutes les réponses de l'API dans un carré exact 48 x 48.
-            cote = min(image.width, image.height)
-            gauche = max(0, (image.width - cote) // 2)
-            haut = max(0, (image.height - cote) // 2)
-            image = image.crop((gauche, haut, gauche + cote, haut + cote))
-            image = image.resize((48, 48), Image.Resampling.NEAREST)
-            cadre = Image.new("RGBA", (52, 52), (0, 0, 0, 0))
-            cadre.paste(image, (2, 2), image)
-            self.avatar_tk = ImageTk.PhotoImage(cadre)
-            self.root.after(0, lambda: self.avatar_label.config(image=self.avatar_tk)
-                            if self.avatar_label.winfo_exists() else None)
-        except Exception:
-            pass
+            self.root.after(
+                0, lambda image=image: self.mettre_a_jour_apercus_skin(image)
+            )
+        except urllib.error.HTTPError as erreur:
+            detail = (
+                "L’API de skins Azurium est introuvable (HTTP 404)."
+                if erreur.code == 404 else
+                f"Azurium n’a pas pu charger le skin (HTTP {erreur.code})."
+            )
+            self.root.after(0, lambda detail=detail: self.afficher_erreur_chargement_skin(detail))
+        except Exception as erreur:
+            detail = f"Impossible de charger le skin Azurium : {erreur}"
+            self.root.after(0, lambda detail=detail: self.afficher_erreur_chargement_skin(detail))
+
+    def mettre_a_jour_apercus_skin(self, image):
+        image_avatar = image.resize((48, 48), Image.Resampling.NEAREST)
+        image_page = image.resize((112, 112), Image.Resampling.NEAREST)
+        self.avatar_tk = ImageTk.PhotoImage(image_avatar)
+        self.skin_actuel_tk = ImageTk.PhotoImage(image_page)
+        if hasattr(self, "avatar_label") and self.avatar_label.winfo_exists():
+            self.avatar_label.config(image=self.avatar_tk)
+        if hasattr(self, "skin_actuel_label") and self.skin_actuel_label.winfo_exists():
+            self.skin_actuel_label.config(image=self.skin_actuel_tk, text="")
+        if hasattr(self, "skin_statut_label") and self.skin_statut_label.winfo_exists():
+            self.skin_statut_label.config(text="Skin Azurium chargé.")
+
+    def afficher_erreur_chargement_skin(self, detail):
+        if hasattr(self, "skin_statut_label") and self.skin_statut_label.winfo_exists():
+            self.skin_statut_label.config(text=detail)
+
+    @staticmethod
+    def valider_skin_png(chemin):
+        try:
+            if os.path.getsize(chemin) > 2 * 1024 * 1024:
+                raise ValueError("Le fichier PNG doit faire moins de 2 Mo.")
+            with Image.open(chemin) as image:
+                if image.format != "PNG":
+                    raise ValueError("Choisis un fichier PNG.")
+                if image.size not in ((64, 64), (64, 32)):
+                    raise ValueError(
+                        "Le skin doit mesurer 64×64 ou 64×32 pixels."
+                    )
+                image.verify()
+        except (OSError, SyntaxError) as erreur:
+            raise ValueError("Le fichier sélectionné n’est pas un PNG valide.") from erreur
+
+    def selectionner_skin_png(self, attribut_chemin, etiquette, apercu, attribut_image):
+        chemin = filedialog.askopenfilename(
+            parent=self.root,
+            title="Choisir un skin Minecraft",
+            filetypes=(("Skin Minecraft (PNG)", "*.png"),),
+        )
+        if not chemin:
+            return
+        try:
+            self.valider_skin_png(chemin)
+            with Image.open(chemin) as image:
+                image = image.convert("RGBA")
+                image.thumbnail((220, 70), Image.Resampling.NEAREST)
+                photo = ImageTk.PhotoImage(image)
+        except (OSError, ValueError) as erreur:
+            messagebox.showwarning("Skin invalide", str(erreur), parent=self.root)
+            return
+        setattr(self, attribut_chemin, chemin)
+        setattr(self, attribut_image, photo)
+        etiquette.config(text=os.path.basename(chemin))
+        apercu.config(image=photo, text="")
+        if attribut_chemin == "skin_inscription_path":
+            self.bouton_creer_compte.configurer(actif=True)
+        elif hasattr(self, "bouton_televerser_skin"):
+            self.bouton_televerser_skin.configurer(actif=True)
+
+    def afficher_page_skin(self):
+        self.skin_path_selectionne = None
+        panneau = tk.Frame(self.contenu, bg="#17262D")
+        panneau.place(relx=.5, rely=.5, anchor="center", width=500, height=440)
+        tk.Label(
+            panneau, text="Skin Azurium", font=("Segoe UI", 22, "bold"),
+            bg="#17262D", fg="#FFFFFF",
+        ).pack(pady=(16, 8))
+        tk.Label(
+            panneau, text="Skin actuel",
+            font=("Segoe UI", 11, "bold"), bg="#17262D", fg="#C4DAD0",
+        ).pack()
+        self.skin_actuel_label = tk.Label(
+            panneau, image=self.skin_actuel_tk or "",
+            text="" if self.skin_actuel_tk else "Chargement du skin…",
+            compound="top", bg="#17262D", fg="#C4DAD0",
+        )
+        self.skin_actuel_label.pack(pady=(4, 4))
+        self.skin_statut_label = tk.Label(
+            panneau, text="Charge le skin actuel ou sélectionne un fichier PNG.",
+            font=("Segoe UI", 9), bg="#17262D", fg="#C4DAD0",
+            wraplength=430,
+        )
+        self.skin_statut_label.pack(pady=(0, 6))
+        self.skin_fichier_label = tk.Label(
+            panneau, text="Aucun fichier sélectionné",
+            font=("Segoe UI", 9), bg="#17262D", fg="#C4DAD0",
+        )
+        self.skin_fichier_label.pack(pady=(0, 3))
+        self.skin_fichier_apercu = tk.Label(panneau, text="", bg="#17262D")
+        self.skin_fichier_apercu.pack(pady=(0, 4))
+        BoutonArrondi(
+            panneau, "Choisir un skin PNG",
+            lambda: self.selectionner_skin_png(
+                "skin_path_selectionne",
+                self.skin_fichier_label,
+                self.skin_fichier_apercu,
+                "skin_fichier_apercu_tk",
+            ),
+            largeur=260, couleur="#26383B", survol="#35564C",
+        ).pack(pady=(0, 6))
+        self.bouton_televerser_skin = BoutonArrondi(
+            panneau, "Envoyer sur Azurium", self.envoyer_skin_selectionne,
+            largeur=260, couleur="#30745A", survol="#3F9271",
+        )
+        self.bouton_televerser_skin.pack(pady=(0, 8))
+        self.bouton_televerser_skin.configurer(actif=False)
+        threading.Thread(
+            target=self.charger_tete_skin,
+            args=(self.config.get("pseudo", ""),),
+            daemon=True,
+        ).start()
+
+    def obtenir_jeton_azuriom(self):
+        jeton = getattr(self, "access_token", None)
+        if jeton:
+            return jeton
+        try:
+            with open(FICHIER_SESSION_AUTH, "r", encoding="utf-8") as session:
+                donnees = json.load(session)
+                jeton = donnees.get("access_token") if isinstance(donnees, dict) else None
+        except (OSError, ValueError):
+            jeton = None
+        if not jeton:
+            raise RuntimeError(
+                "Reconnecte-toi au launcher pour envoyer un skin."
+            )
+        self.access_token = jeton
+        return jeton
+
+    def televerser_skin_azuriom(self, chemin, jeton):
+        if not jeton:
+            raise RuntimeError("La session Azurium n’a pas fourni de jeton valide.")
+        self.valider_skin_png(chemin)
+        with open(chemin, "rb") as fichier:
+            image = fichier.read()
+        limite = f"----LauncherSkin{uuid.uuid4().hex}"
+        corps = (
+            f"--{limite}\r\n"
+            'Content-Disposition: form-data; name="access_token"\r\n\r\n'
+        ).encode("ascii")
+        corps += str(jeton).encode("utf-8")
+        corps += (
+            f"\r\n--{limite}\r\n"
+            'Content-Disposition: form-data; name="skin"; filename="skin.png"\r\n'
+            "Content-Type: image/png\r\n\r\n"
+        ).encode("ascii")
+        corps += image + f"\r\n--{limite}--\r\n".encode("ascii")
+        requete = urllib.request.Request(
+            URL_AZURIOM_SKINS,
+            data=corps,
+            headers={
+                "Accept": "application/json",
+                "Content-Type": f"multipart/form-data; boundary={limite}",
+                "User-Agent": "Manille-et-Mathis-Launcher",
+            },
+            method="POST",
+        )
+        contexte = ssl.create_default_context(cafile=certifi.where())
+        try:
+            with urllib.request.urlopen(
+                requete, context=contexte, timeout=30
+            ) as reponse:
+                contenu = reponse.read()
+        except urllib.error.HTTPError as erreur:
+            if erreur.code == 404:
+                raise RuntimeError(
+                    "L’API Skin d’Azurium est introuvable. Vérifie que le plugin "
+                    "Skin API est installé et activé."
+                ) from erreur
+            if erreur.code in (401, 403):
+                raise RuntimeError(
+                    "La session Azurium a expiré. Reconnecte-toi puis réessaie."
+                ) from erreur
+            raise RuntimeError(
+                f"Azurium a refusé le skin (HTTP {erreur.code})."
+            ) from erreur
+        if contenu:
+            try:
+                resultat = json.loads(contenu.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                resultat = {}
+            if resultat.get("status") == "error":
+                raise RuntimeError("Azurium n’a pas accepté le skin.")
+
+    def envoyer_skin_selectionne(self):
+        chemin = self.skin_path_selectionne
+        if not chemin:
+            return
+        self.bouton_televerser_skin.configurer(
+            "Envoi en cours…", actif=False
+        )
+        self.skin_statut_label.config(text="Envoi du skin vers Azurium…")
+        threading.Thread(
+            target=self._envoyer_skin_en_arriere_plan,
+            args=(chemin,),
+            daemon=True,
+        ).start()
+
+    def _envoyer_skin_en_arriere_plan(self, chemin):
+        try:
+            self.televerser_skin_azuriom(
+                chemin, self.obtenir_jeton_azuriom()
+            )
+        except Exception as erreur:
+            detail = str(erreur)
+            self.root.after(0, lambda detail=detail: self._echec_envoi_skin(detail))
+            return
+        self.root.after(0, self._skin_envoye)
+
+    def _echec_envoi_skin(self, detail):
+        if not hasattr(self, "skin_statut_label") or not self.skin_statut_label.winfo_exists():
+            return
+        self.skin_statut_label.config(text=detail)
+        if hasattr(self, "bouton_televerser_skin") and self.bouton_televerser_skin.winfo_exists():
+            self.bouton_televerser_skin.configurer(
+                "Envoyer sur Azurium", actif=bool(self.skin_path_selectionne)
+            )
+
+    def _skin_envoye(self):
+        pseudo = self.config.get("pseudo", "")
+        if pseudo:
+            threading.Thread(
+                target=self.charger_tete_skin, args=(pseudo,), daemon=True
+            ).start()
+        if not hasattr(self, "skin_statut_label") or not self.skin_statut_label.winfo_exists():
+            return
+        self.skin_path_selectionne = None
+        self.skin_fichier_label.config(text="Aucun fichier sélectionné")
+        self.skin_fichier_apercu.config(image="", text="")
+        self.skin_fichier_apercu_tk = None
+        self.bouton_televerser_skin.configurer(
+            "Envoyer sur Azurium", actif=False
+        )
+        self.skin_statut_label.config(text="Skin envoyé sur Azurium.")
 
     def afficher_page_parametres(self):
         panneau = tk.Frame(self.contenu, bg="#17262D")
@@ -867,6 +1192,7 @@ class LauncherApp:
 
     def se_deconnecter(self):
         self.config["pseudo"] = ""
+        self.access_token = None
         self.sauvegarder_config()
         self.afficher_bienvenue()
 
